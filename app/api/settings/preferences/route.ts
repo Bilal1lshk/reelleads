@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
+import { requireAuth } from "@/lib/auth";
 import { getWorkspaceSettingsCollection, isMongoConfigured } from "@/lib/mongodb";
 
 const updatePrefsSchema = z.object({
@@ -7,9 +8,10 @@ const updatePrefsSchema = z.object({
   reviewAutopilotLeads: z.boolean(),
 });
 
-export async function GET(req: NextRequest) {
-  const workspaceId =
-    req.nextUrl.searchParams.get("workspaceId")?.trim() || "default";
+export async function GET(_req: NextRequest) {
+  const auth = await requireAuth();
+  if (!auth.ok) return auth.response;
+  const workspaceId = auth.user.userId;
 
   if (!isMongoConfigured()) {
     return NextResponse.json({ reviewAutopilotLeads: false });
@@ -27,6 +29,10 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  const auth = await requireAuth();
+  if (!auth.ok) return auth.response;
+  const workspaceId = auth.user.userId;
+
   if (!isMongoConfigured()) {
     return NextResponse.json(
       { error: "Database not configured" },
@@ -46,7 +52,7 @@ export async function POST(req: NextRequest) {
 
     const col = await getWorkspaceSettingsCollection();
     await col.updateOne(
-      { workspaceId: parsed.data.workspaceId },
+      { workspaceId },
       {
         $set: {
           reviewAutopilotLeads: parsed.data.reviewAutopilotLeads,

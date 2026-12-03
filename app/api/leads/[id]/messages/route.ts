@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
+import { requireAuth } from "@/lib/auth";
 import { FEATURE_HOOKS } from "@/lib/config";
 import { generateHookMessagesForLead } from "@/lib/hooks/generate-messages";
 import { getLeadsCollection, isMongoConfigured } from "@/lib/mongodb";
@@ -34,6 +35,10 @@ export async function POST(
     );
   }
 
+  const auth = await requireAuth();
+  if (!auth.ok) return auth.response;
+  const workspaceId = auth.user.userId;
+
   const { id } = await context.params;
   if (!isMongoConfigured()) {
     return NextResponse.json(
@@ -53,7 +58,10 @@ export async function POST(
     }
 
     const col = await getLeadsCollection();
-    const lead = await col.findOne({ id }, { projection: { _id: 0 } });
+    const lead = await col.findOne(
+      { id, workspaceId },
+      { projection: { _id: 0 } }
+    );
     if (!lead) {
       return NextResponse.json({ error: "Lead not found" }, { status: 404 });
     }
@@ -72,11 +80,11 @@ export async function POST(
 
     const { hookContext, messages } = await generateHookMessagesForLead(lead, {
       tone: parsed.data.tone,
-      workspaceId: lead.workspaceId,
+      workspaceId,
     });
 
     await col.updateOne(
-      { id },
+      { id, workspaceId },
       {
         $set: {
           hookContext,
@@ -108,6 +116,10 @@ export async function PATCH(
     );
   }
 
+  const auth = await requireAuth();
+  if (!auth.ok) return auth.response;
+  const workspaceId = auth.user.userId;
+
   const { id } = await context.params;
   if (!isMongoConfigured()) {
     return NextResponse.json(
@@ -127,7 +139,10 @@ export async function PATCH(
     }
 
     const col = await getLeadsCollection();
-    const lead = await col.findOne({ id }, { projection: { _id: 0 } });
+    const lead = await col.findOne(
+      { id, workspaceId },
+      { projection: { _id: 0 } }
+    );
     if (!lead) {
       return NextResponse.json({ error: "Lead not found" }, { status: 404 });
     }
@@ -137,7 +152,10 @@ export async function PATCH(
       ...parsed.data,
     };
 
-    await col.updateOne({ id }, { $set: { messages: nextMessages } });
+    await col.updateOne(
+      { id, workspaceId },
+      { $set: { messages: nextMessages } }
+    );
     return NextResponse.json({ messages: nextMessages });
   } catch (err) {
     return NextResponse.json(

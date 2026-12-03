@@ -1,15 +1,18 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
+import { requireAuth } from "@/lib/auth";
+import { sendSmtpMail } from "@/lib/autopilot/digest";
 
 const sendEmailSchema = z.object({
   to: z.string().trim().email("Valid recipient email is required"),
   subject: z.string().trim().min(1, "Subject is required").max(200),
   body: z.string().trim().min(1, "Email body is required").max(10000),
-  fromName: z.string().trim().max(100).optional(),
-  fromEmail: z.string().trim().email().optional(),
 });
 
 export async function POST(req: NextRequest) {
+  const auth = await requireAuth();
+  if (!auth.ok) return auth.response;
+
   try {
     const json = await req.json();
     const parsed = sendEmailSchema.safeParse(json);
@@ -20,53 +23,27 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const apiKey = process.env.RESEND_API_KEY?.trim();
-    const defaultFrom = process.env.RESEND_FROM_EMAIL?.trim();
-    const fromEmail = parsed.data.fromEmail || defaultFrom;
+    const res = await sendSmtpMail({
+      workspaceId: auth.user.userId,
+      to: parsed.data.to,
+      subject: parsed.data.subject,
+      text: parsed.data.body,
+    });
 
-    if (!apiKey || !fromEmail) {
+    if (!res.ok) {
       return NextResponse.json(
         {
-          configured: false,
+          configured: res.reason !== "no_smtp",
           error:
-            "Set RESEND_API_KEY and RESEND_FROM_EMAIL in .env for direct sending, or use Mailto Queue mode.",
+            res.reason === "no_smtp"
+              ? "Configure your SMTP settings in Settings (or Campaigns) before sending."
+              : res.error || "SMTP send failed",
         },
         { status: 400 }
       );
     }
 
-    const from = parsed.data.fromName
-      ? `${parsed.data.fromName} <${fromEmail}>`
-      : fromEmail;
-
-    const res = await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        from,
-        to: [parsed.data.to],
-        subject: parsed.data.subject,
-        text: parsed.data.body,
-      }),
-    });
-
-    const data = (await res.json().catch(() => ({}))) as {
-      id?: string;
-      message?: string;
-      error?: string;
-    };
-
-    if (!res.ok) {
-      return NextResponse.json(
-        { error: data.message || data.error || `Email API failed (${res.status})` },
-        { status: res.status }
-      );
-    }
-
-    return NextResponse.json({ ok: true, id: data.id });
+    return NextResponse.json({ ok: true, id: res.messageId });
   } catch (err) {
     return NextResponse.json(
       { error: err instanceof Error ? err.message : "Failed to send email" },

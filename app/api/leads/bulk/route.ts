@@ -1,8 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requireAuth } from "@/lib/auth";
 import { getLeadsCollection, isMongoConfigured } from "@/lib/mongodb";
 import { bulkLeadsSchema } from "@/lib/validation";
 
 export async function POST(req: NextRequest) {
+  const auth = await requireAuth();
+  if (!auth.ok) return auth.response;
+  const workspaceId = auth.user.userId;
+
   try {
     if (!isMongoConfigured()) {
       return NextResponse.json(
@@ -25,7 +30,7 @@ export async function POST(req: NextRequest) {
     const nowIso = new Date().toISOString();
 
     if (action === "delete") {
-      const res = await col.deleteMany({ id: { $in: ids } });
+      const res = await col.deleteMany({ id: { $in: ids }, workspaceId });
       return NextResponse.json({ affected: res.deletedCount });
     }
 
@@ -37,7 +42,7 @@ export async function POST(req: NextRequest) {
         );
       }
       const res = await col.updateMany(
-        { id: { $in: ids } },
+        { id: { $in: ids }, workspaceId },
         {
           $set: { status },
           $push: {
@@ -62,7 +67,7 @@ export async function POST(req: NextRequest) {
         );
       }
       const res = await col.updateMany(
-        { id: { $in: ids } },
+        { id: { $in: ids }, workspaceId },
         { $addToSet: { tags: tag } }
       );
       return NextResponse.json({ affected: res.modifiedCount });
@@ -70,7 +75,7 @@ export async function POST(req: NextRequest) {
 
     if (action === "follow_up") {
       const res = await col.updateMany(
-        { id: { $in: ids } },
+        { id: { $in: ids }, workspaceId },
         {
           $set: { nextFollowUpAt: nextFollowUpAt || undefined },
           $push: {

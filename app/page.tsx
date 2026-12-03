@@ -40,6 +40,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ScoreBadge } from "@/components/score-badge";
 import { LeadDetailDrawer } from "@/components/lead-detail-drawer";
+import { ClientAcquisitionTour } from "@/components/client-acquisition-tour";
 import { useToast } from "@/components/providers";
 
 function formatDelta(
@@ -58,6 +59,7 @@ export default function OverviewPage() {
   const { notify } = useToast();
   const { workspaceId, openDrawer, applyFilters, openReviewModal } =
     useLeadsStore();
+  const [tourOpen, setTourOpen] = React.useState(false);
 
   const {
     data,
@@ -369,6 +371,13 @@ export default function OverviewPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <Button
+            variant="ghost"
+            className="min-h-[44px] sm:min-h-0 text-xs text-gray-600 dark:text-gray-300"
+            onClick={() => setTourOpen((v) => !v)}
+          >
+            System guide
+          </Button>
           {pendingCount > 0 && (
             <Link href="/review">
               <Button
@@ -404,6 +413,15 @@ export default function OverviewPage() {
             Retry
           </button>
         </div>
+      )}
+
+      {/* Client Acquisition System Demo Walkthrough */}
+      {!isLoading && (
+        <ClientAcquisitionTour
+          hasLeads={(data?.stats?.total ?? 0) > 0}
+          openOverride={tourOpen}
+          onCloseOverride={() => setTourOpen(false)}
+        />
       )}
 
       {/* 3. Stats Row */}

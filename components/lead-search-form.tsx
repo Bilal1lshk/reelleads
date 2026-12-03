@@ -31,7 +31,7 @@ import {
 import { EUROPE_COUNTRIES, SELECTABLE_COUNTRIES } from "@/lib/countries";
 import { useLeadsStore } from "@/lib/store";
 import { cn, LEAD_TYPE_LABELS, PLATFORM_LABELS } from "@/lib/utils";
-import type { Lead, LeadPlatform, LeadType } from "@/types/lead";
+import type { CompanySizeTier, Lead, LeadPlatform, LeadType } from "@/types/lead";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { OptionChip } from "@/components/ui/option-chip";
@@ -212,10 +212,8 @@ export function LeadSearchForm() {
     [workspaceId]
   );
 
-  const [niches, setNiches] = React.useState<string[]>(profile.niches);
-  const [clientTypes, setClientTypes] = React.useState<LeadType[]>(
-    profile.clientTypes
-  );
+  const [niches, setNiches] = React.useState<string[]>([]);
+  const [clientTypes, setClientTypes] = React.useState<LeadType[]>([]);
   const [sourceMode, setSourceMode] =
     React.useState<SourcePresetMode>("recommended");
   const [customPlatforms, setCustomPlatforms] = React.useState<LeadPlatform[]>([
@@ -225,7 +223,7 @@ export function LeadSearchForm() {
     "instagram",
     "reddit",
   ]);
-  const [countries, setCountries] = React.useState<string[]>(profile.countries);
+  const [countries, setCountries] = React.useState<string[]>([]);
   const [prevCountriesUndo, setPrevCountriesUndo] = React.useState<
     string[] | null
   >(null);
@@ -234,6 +232,9 @@ export function LeadSearchForm() {
   );
   const [showExcludes, setShowExcludes] = React.useState(false);
   const [city, setCity] = React.useState<string>("");
+  const [keywords, setKeywords] = React.useState<string>("");
+  const [companySize, setCompanySize] = React.useState<CompanySizeTier | "all">("all");
+  const [minScore, setMinScore] = React.useState<number>(0);
   const [count, setCount] = React.useState<10 | 25 | 50 | 100>(50);
 
   const [countriesOpen, setCountriesOpen] = React.useState(false);
@@ -382,12 +383,12 @@ export function LeadSearchForm() {
   };
 
   const handleReset = () => {
-    setNiches(profile.niches);
-    setClientTypes(profile.clientTypes);
+    setNiches([]);
+    setClientTypes([]);
     setSourceMode("recommended");
     setCustomPlatforms(["exa", "linkedin", "youtube", "instagram", "reddit"]);
-    setCountries(profile.countries);
-    setExcludedCountries(profile.excludedCountries);
+    setCountries([]);
+    setExcludedCountries([]);
     setCity("");
     setCount(50);
     setPrevCountriesUndo(null);
@@ -409,9 +410,10 @@ export function LeadSearchForm() {
   const disabledReason = React.useMemo(() => {
     if (niches.length === 0) return "Add at least one niche";
     if (clientTypes.length === 0) return "Select at least one client type";
+    if (countries.length === 0) return "Select at least one country";
     if (activePlatforms.length === 0) return "Select at least one source";
     return null;
-  }, [activePlatforms.length, clientTypes.length, niches.length]);
+  }, [activePlatforms.length, clientTypes.length, countries.length, niches.length]);
 
   const runSearch = async (override?: Partial<SavedSearchState>) => {
     const useNiches = override?.niches ?? niches;
@@ -424,6 +426,7 @@ export function LeadSearchForm() {
     if (
       useNiches.length === 0 ||
       useClientTypes.length === 0 ||
+      useCountries.length === 0 ||
       activePlatforms.length === 0
     ) {
       return;
@@ -486,6 +489,9 @@ export function LeadSearchForm() {
           workspaceId,
           offer: profile.offer,
           niche: useNiches.join(", "),
+          keywords: keywords.trim() || undefined,
+          companySize,
+          minScore: minScore > 0 ? minScore : undefined,
           clientTypes: useClientTypes,
           platforms: activePlatforms,
           country: useCountries[0] || "all",
@@ -1281,6 +1287,69 @@ export function LeadSearchForm() {
               onChange={(val) => setCount(val)}
               disabled={isSearching}
             />
+
+            <div className="grid grid-cols-1 gap-3 border-t border-gray-100 pt-3 sm:grid-cols-3 dark:border-neutral-800">
+              <div>
+                <label
+                  htmlFor="search-keywords"
+                  className="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1"
+                >
+                  Keywords
+                </label>
+                <Input
+                  id="search-keywords"
+                  value={keywords}
+                  onChange={(e) => setKeywords(e.target.value)}
+                  placeholder="e.g. B2B, Shopify, SaaS"
+                  disabled={isSearching}
+                  className="h-8 text-xs"
+                />
+              </div>
+              <div>
+                <label
+                  htmlFor="search-size"
+                  className="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1"
+                >
+                  Company size
+                </label>
+                <select
+                  id="search-size"
+                  value={companySize}
+                  onChange={(e) =>
+                    setCompanySize(e.target.value as CompanySizeTier | "all")
+                  }
+                  disabled={isSearching}
+                  className="h-8 w-full rounded-[8px] border border-gray-200 bg-white px-2 text-xs dark:border-neutral-800 dark:bg-neutral-950"
+                >
+                  <option value="all">Any size</option>
+                  <option value="solo">Solo (&lt;5K)</option>
+                  <option value="small">Small (5K–50K)</option>
+                  <option value="medium">Medium (50K–250K)</option>
+                  <option value="large">Large (250K+)</option>
+                </select>
+              </div>
+              <div>
+                <label
+                  htmlFor="search-min-score"
+                  className="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1"
+                >
+                  Min score (0–100)
+                </label>
+                <Input
+                  id="search-min-score"
+                  type="number"
+                  min={0}
+                  max={100}
+                  value={minScore || ""}
+                  onChange={(e) =>
+                    setMinScore(Math.max(0, Math.min(100, Number(e.target.value) || 0)))
+                  }
+                  placeholder="0 (no minimum)"
+                  disabled={isSearching}
+                  className="h-8 text-xs"
+                />
+              </div>
+            </div>
           </section>
         </form>
 

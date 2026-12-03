@@ -1,9 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requireAuth } from "@/lib/auth";
 import { parseCsvToLeads } from "@/lib/connectors/importer";
 import { getLeadsCollection, isMongoConfigured } from "@/lib/mongodb";
 import type { LeadPlatform } from "@/types/lead";
 
 export async function POST(req: NextRequest) {
+  const auth = await requireAuth();
+  if (!auth.ok) return auth.response;
+  const workspaceId = auth.user.userId;
+
   try {
     const body = (await req.json()) as {
       csvText?: string;
@@ -20,7 +25,7 @@ export async function POST(req: NextRequest) {
     const leads = parseCsvToLeads(
       body.csvText,
       body.platform || "csv_import"
-    );
+    ).map((l) => ({ ...l, workspaceId }));
 
     if (leads.length === 0) {
       return NextResponse.json(
@@ -36,7 +41,7 @@ export async function POST(req: NextRequest) {
       const col = await getLeadsCollection();
       const ops = leads.map((lead) => ({
         updateOne: {
-          filter: { dedupeKey: lead.dedupeKey },
+          filter: { workspaceId, dedupeKey: lead.dedupeKey },
           update: { $setOnInsert: lead },
           upsert: true,
         },

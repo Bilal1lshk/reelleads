@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requireAuth } from "@/lib/auth";
 import { computeLeadScore } from "@/lib/connectors/scoring";
 import { buildDedupeKey, getLeadsCollection, isMongoConfigured } from "@/lib/mongodb";
 import { stripPersonalNames } from "@/lib/utils";
@@ -9,6 +10,10 @@ export async function GET(
   _req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
+  const auth = await requireAuth();
+  if (!auth.ok) return auth.response;
+  const workspaceId = auth.user.userId;
+
   const { id } = await context.params;
 
   if (!isMongoConfigured()) {
@@ -17,7 +22,10 @@ export async function GET(
 
   try {
     const col = await getLeadsCollection();
-    const lead = await col.findOne({ id }, { projection: { _id: 0 } });
+    const lead = await col.findOne(
+      { id, workspaceId },
+      { projection: { _id: 0 } }
+    );
     if (!lead) {
       return NextResponse.json({ error: "Lead not found" }, { status: 404 });
     }
@@ -36,6 +44,10 @@ export async function PATCH(
   req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
+  const auth = await requireAuth();
+  if (!auth.ok) return auth.response;
+  const workspaceId = auth.user.userId;
+
   const { id } = await context.params;
 
   try {
@@ -57,7 +69,10 @@ export async function PATCH(
 
     const patch = parsed.data;
     const col = await getLeadsCollection();
-    const existing = await col.findOne({ id }, { projection: { _id: 0 } });
+    const existing = await col.findOne(
+      { id, workspaceId },
+      { projection: { _id: 0 } }
+    );
     if (!existing) {
       return NextResponse.json({ error: "Lead not found" }, { status: 404 });
     }
@@ -152,7 +167,7 @@ export async function PATCH(
     // Merge into an existing duplicate lead if requested
     if (patch.mergeIntoId) {
       const target = await col.findOne(
-        { id: patch.mergeIntoId },
+        { id: patch.mergeIntoId, workspaceId },
         { projection: { _id: 0 } }
       );
       if (!target) {
@@ -182,18 +197,18 @@ export async function PATCH(
       };
       merged.score = computeLeadScore({ ...target, ...merged });
       const mergedRes = await col.findOneAndUpdate(
-        { id: target.id },
+        { id: target.id, workspaceId },
         { $set: merged },
         { returnDocument: "after", projection: { _id: 0 } }
       );
-      await col.deleteOne({ id });
+      await col.deleteOne({ id, workspaceId });
       return NextResponse.json({ lead: mergedRes, mergedFromId: id });
     }
 
     // Duplicate check on dedupeKey collision
     if (nextDedupeKey !== existing.dedupeKey && !patch.force) {
       const duplicate = await col.findOne(
-        { dedupeKey: nextDedupeKey, id: { $ne: id } },
+        { workspaceId, dedupeKey: nextDedupeKey, id: { $ne: id } },
         { projection: { _id: 0, id: 1, name: 1, email: 1, instagram: 1, sourceUrl: 1 } }
       );
       if (duplicate) {
@@ -215,7 +230,7 @@ export async function PATCH(
       updateOp.$push = { activity: { $each: newActivities } };
     }
 
-    const result = await col.findOneAndUpdate({ id }, updateOp, {
+    const result = await col.findOneAndUpdate({ id, workspaceId }, updateOp, {
       returnDocument: "after",
       projection: { _id: 0 },
     });
@@ -236,6 +251,10 @@ export async function DELETE(
   _req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
+  const auth = await requireAuth();
+  if (!auth.ok) return auth.response;
+  const workspaceId = auth.user.userId;
+
   const { id } = await context.params;
   if (!isMongoConfigured()) {
     return NextResponse.json({ deleted: true });
@@ -243,7 +262,7 @@ export async function DELETE(
 
   try {
     const col = await getLeadsCollection();
-    await col.deleteOne({ id });
+    await col.deleteOne({ id, workspaceId });
     return NextResponse.json({ deleted: true });
   } catch (err) {
     return NextResponse.json(

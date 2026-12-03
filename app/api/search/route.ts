@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requireAuth } from "@/lib/auth";
 import { FEATURE_HOOKS, FEATURE_REVIEW_BEFORE_SAVE } from "@/lib/config";
 import { runMultiPlatformSearch } from "@/lib/connectors/orchestrator";
 import { generateHooksForTopLeadsInBackground } from "@/lib/hooks/background";
@@ -9,6 +10,10 @@ import type { SearchLeadsParams } from "@/types/lead";
 export const maxDuration = 60;
 
 export async function POST(req: NextRequest) {
+  const auth = await requireAuth();
+  if (!auth.ok) return auth.response;
+  const workspaceId = auth.user.userId;
+
   try {
     const params = (await req.json()) as SearchLeadsParams;
     const shouldReview =
@@ -19,6 +24,7 @@ export async function POST(req: NextRequest) {
       try {
         const runsCol = await getSearchRunsCollection();
         runIndex = await runsCol.countDocuments({
+          workspaceId,
           niche: params.niche,
           city: params.city || "",
         });
@@ -29,6 +35,7 @@ export async function POST(req: NextRequest) {
 
     const searchParams: SearchLeadsParams = {
       ...params,
+      workspaceId,
       excludeExisting: params.excludeExisting ?? true,
       runIndex,
       ...(shouldReview ? { saveToCrm: false } : {}),
@@ -47,7 +54,7 @@ export async function POST(req: NextRequest) {
     if (shouldReview && isMongoConfigured()) {
       const staged = await stagePendingLeads({
         leads,
-        workspaceId: params.workspaceId || "default",
+        workspaceId,
         searchRunId,
         sourceStats,
       });

@@ -61,19 +61,21 @@ function detectHiringSignal(title: string, selftext: string): string | undefined
   return undefined;
 }
 
-function buildQueries(niche: string): string[] {
+function buildQueries(niche: string, keywords?: string, city?: string): string[] {
   const niches = splitNiches(niche);
   const primaryNiche = niches[0] || "video";
+  const kw = keywords?.trim();
+  const loc = city?.trim();
   const queries = [
-    "need video editor",
-    "looking for reels editor",
-    `hiring editor ${primaryNiche}`,
-    "short form editor",
+    [primaryNiche, kw, loc, "hiring"].filter(Boolean).join(" "),
+    [primaryNiche, kw, "looking for"].filter(Boolean).join(" "),
+    `hiring editor ${primaryNiche}${kw ? ` ${kw}` : ""}`,
+    [primaryNiche, kw || "short form editor"].filter(Boolean).join(" "),
   ];
   for (const n of niches.slice(1, 3)) {
-    queries.push(`hiring editor ${n}`);
+    queries.push(`hiring ${n}${kw ? ` ${kw}` : ""}`);
   }
-  return Array.from(new Set(queries));
+  return Array.from(new Set(queries.map((q) => q.trim()).filter(Boolean)));
 }
 
 export async function fetchRedditLeads(
@@ -82,7 +84,7 @@ export async function fetchRedditLeads(
 ): Promise<{ leads: Lead[]; warning?: string }> {
   const userAgent =
     process.env.REDDIT_USER_AGENT || "web:nicheleads:v1.0 (by /u/nicheleads_app)";
-  const queries = buildQueries(params.niche);
+  const queries = buildQueries(params.niche, params.keywords, params.city);
   const defaultCutoff = Math.floor(Date.now() / 1000) - MAX_AGE_SECONDS;
   const sinceEpoch = params.sinceIso
     ? Math.floor(new Date(params.sinceIso).getTime() / 1000)

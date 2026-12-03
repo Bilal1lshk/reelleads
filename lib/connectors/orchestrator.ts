@@ -4,11 +4,14 @@ import { fetchFacebookLeads } from "@/lib/connectors/facebook";
 import { fetchLinkedInLeadsViaGoogleCse } from "@/lib/connectors/google-cse";
 import { fetchRedditLeads } from "@/lib/connectors/reddit";
 import {
+  buildMatchReasons,
   computeLeadScore,
   enrichLeadsWithGroq,
-  hasAnyContact,
+  inferCompanySizeTier,
+  type ScoreFilterContext,
 } from "@/lib/connectors/scoring";
 import {
+  mapLimit,
   runSourceWithTimeout,
   SOURCE_LABELS,
   SOURCE_TIMEOUT_MS,
@@ -18,6 +21,16 @@ import {
 import { fetchYouTubeLeads } from "@/lib/connectors/youtube";
 import { fetchTavilyLeads } from "@/lib/connectors/tavily";
 import { isAllowedCountry, resolveCountryFilters } from "@/lib/countries";
+import {
+  deduplicateLeads,
+  extractDedupeSignals,
+  normalizeCompanyName,
+  normalizeDomain,
+} from "@/lib/quality/dedupe";
+import {
+  FREE_EMAIL_DOMAINS,
+  verifyEmailAddress,
+} from "@/lib/quality/email-verify";
 import {
   buildDedupeKey,
   getLeadsCollection,
@@ -73,6 +86,37 @@ function buildConnectorTask(
   }
 }
 
+const SOCIAL_DOMAINS = new Set([
+  "reddit.com",
+  "youtube.com",
+  "youtu.be",
+  "instagram.com",
+  "facebook.com",
+  "linkedin.com",
+  "tiktok.com",
+  "x.com",
+  "twitter.com",
+]);
+
+function deriveWebsite(lead: Partial<Lead>): string | undefined {
+  if (lead.website?.trim()) return lead.website.trim();
+  const email = lead.email?.trim().toLowerCase();
+  if (email && email.includes("@")) {
+    const emailDomain = email.split("@")[1] || "";
+    if (emailDomain && !FREE_EMAIL_DOMAINS.has(emailDomain)) {
+      return `https://${emailDomain}`;
+    }
+  }
+  const src = lead.sourceUrl?.trim();
+  if (src) {
+    const d = normalizeDomain(src);
+    if (d && !SOCIAL_DOMAINS.has(d) && !Array.from(SOCIAL_DOMAINS).some((s) => d.endsWith(`.${s}`))) {
+      return src;
+    }
+  }
+  return undefined;
+}
+
 export async function runMultiPlatformSearch(params: SearchLeadsParams): Promise<{
   leads: Lead[];
   warnings: string[];
@@ -120,7 +164,22 @@ export async function runMultiPlatformSearch(params: SearchLeadsParams): Promise
 
   const warnings: string[] = [];
   const sourceStats: SourceStat[] = [];
-  const dedupedMap = new Map<string, Lead>();
+  const rawQualified: Lead[] = [];
+  const workspaceId = params.workspaceId || "default";
+
+  const scoreCtx: ScoreFilterContext = {
+    niche: params.niche,
+    countries: allowedCountries,
+    city: params.city,
+    clientTypes: params.clientTypes,
+    companySize: params.companySize,
+    keywords: params.keywords,
+  };
+
+  const keywordTerms = (params.keywords || "")
+    .split(/[,\s]+/)
+    .map((s) => s.trim().toLowerCase())
+    .filter((s) => s.length >= 2);
 
   for (const { platform, label, res } of settled) {
     if (res.warning) {
@@ -129,19 +188,25 @@ export async function runMultiPlatformSearch(params: SearchLeadsParams): Promise
 
     let keptForSource = 0;
     for (const rawLead of res.leads) {
-      // Ensure every lead has a verifiable sourceUrl when a website or instagram exists
+      const derivedWebsite = deriveWebsite(rawLead);
       const lead: Lead = {
         ...rawLead,
+        workspaceId,
+        website: derivedWebsite,
         sourceUrl:
-          rawLead.sourceUrl || rawLead.website || rawLead.instagram || undefined,
+          rawLead.sourceUrl || derivedWebsite || rawLead.instagram || undefined,
       };
 
-      // Task 6: Drop any lead with NO contact method or no sourceUrl
-      if (!hasAnyContact(lead) || !lead.sourceUrl) {
+      // Drop leads missing key fields (name, email, website)
+      if (
+        !lead.name?.trim() ||
+        !lead.email?.trim() ||
+        !lead.website?.trim()
+      ) {
         continue;
       }
 
-      // Task 4: Strict country filtering
+      // Strict country filtering
       const countryCheck = isAllowedCountry(
         lead,
         allowedCountries,
@@ -151,16 +216,42 @@ export async function runMultiPlatformSearch(params: SearchLeadsParams): Promise
         continue;
       }
 
-      lead.countryVerified = countryCheck.verified;
-      lead.score = computeLeadScore(lead);
-
-      const key = lead.dedupeKey || buildDedupeKey(lead);
-      lead.dedupeKey = key;
-
-      if (!dedupedMap.has(key)) {
-        dedupedMap.set(key, lead);
-        keptForSource++;
+      // Filter by city when explicitly provided
+      if (params.city?.trim()) {
+        const cityNeedle = params.city.trim().toLowerCase();
+        const locText = `${lead.city || ""} ${lead.sourceSnippet || ""} ${lead.rawText || ""} ${lead.name || ""}`.toLowerCase();
+        if (!locText.includes(cityNeedle)) {
+          continue;
+        }
       }
+
+      // Filter by company type if specified
+      if (params.clientTypes.length > 0 && !params.clientTypes.includes(lead.type)) {
+        continue;
+      }
+
+      // Filter by company size when specified and size/follower info is available
+      const inferredSize = lead.companySize || inferCompanySizeTier(lead.followers);
+      if (inferredSize) lead.companySize = inferredSize;
+      if (params.companySize && params.companySize !== "all" && inferredSize && inferredSize !== params.companySize) {
+        continue;
+      }
+
+      // Filter by explicit keywords when provided
+      if (keywordTerms.length > 0) {
+        const haystack = `${lead.name} ${lead.niche || ""} ${lead.sourceSnippet || ""} ${lead.rawText || ""} ${lead.whyThisLead || ""}`.toLowerCase();
+        if (!keywordTerms.some((kw) => haystack.includes(kw))) {
+          continue;
+        }
+      }
+
+      lead.countryVerified = countryCheck.verified;
+      lead.domain = normalizeDomain(lead.website) || normalizeDomain(lead.email) || undefined;
+      lead.normalizedName = normalizeCompanyName(lead.name) || undefined;
+      lead.dedupeKey = lead.dedupeKey || buildDedupeKey(lead);
+
+      rawQualified.push(lead);
+      keptForSource++;
     }
 
     sourceStats.push({
@@ -173,14 +264,45 @@ export async function runMultiPlatformSearch(params: SearchLeadsParams): Promise
     });
   }
 
-  const workspaceId = params.workspaceId || "default";
+  // Verify emails (syntax, MX record, role address, disposable domain)
+  const verifiedLeads: Lead[] = [];
+  await mapLimit(rawQualified, 8, async (lead) => {
+    const verification = await verifyEmailAddress(lead.email);
+    // Drop invalid syntax or disposable domains
+    if (!verification.syntaxValid || verification.isDisposable || verification.mxValid === false) {
+      return;
+    }
+    lead.emailVerification = verification;
+    lead.score = computeLeadScore(lead, scoreCtx);
+    const reasons = buildMatchReasons(lead, scoreCtx);
+    lead.matchReasons = reasons;
+    if (reasons.length > 0) {
+      lead.whyThisLead = reasons.join(", ");
+    }
 
-  // Pre-slice deduplication against existing CRM leads and pending/reviewed leads
-  // so `params.count` is filled with net-new leads whenever possible.
+    if (params.minScore && lead.score < params.minScore) {
+      return;
+    }
+
+    verifiedLeads.push(lead);
+  });
+
+  // Deduplicate by email, domain, and normalized name
+  const { unique: dedupedLeads, removedCount: batchDupes } = deduplicateLeads(verifiedLeads);
+
+  // Pre-slice deduplication against existing CRM leads and pending leads for this user workspace
   let existingKeys = new Set<string>();
-  if (params.excludeExisting !== false && isMongoConfigured() && dedupedMap.size > 0) {
+  let existingEmails = new Set<string>();
+  let existingDomains = new Set<string>();
+  let existingNames = new Set<string>();
+
+  if (params.excludeExisting !== false && isMongoConfigured() && dedupedLeads.length > 0) {
     try {
-      const candidateKeys = Array.from(dedupedMap.keys());
+      const candidateKeys = dedupedLeads.map((l) => l.dedupeKey).filter((k): k is string => Boolean(k));
+      const candidateEmails = dedupedLeads.map((l) => l.email?.toLowerCase()).filter((v): v is string => Boolean(v));
+      const candidateDomains = dedupedLeads.map((l) => l.domain).filter((v): v is string => Boolean(v));
+      const candidateNames = dedupedLeads.map((l) => l.normalizedName).filter((v): v is string => Boolean(v));
+
       const [leadsCol, pendingCol] = await Promise.all([
         getLeadsCollection(),
         getPendingLeadsCollection(),
@@ -188,36 +310,52 @@ export async function runMultiPlatformSearch(params: SearchLeadsParams): Promise
       const [existingLeads, existingPending] = await Promise.all([
         leadsCol
           .find(
-            { dedupeKey: { $in: candidateKeys } },
-            { projection: { _id: 0, dedupeKey: 1 } }
+            {
+              workspaceId,
+              $or: [
+                ...(candidateKeys.length ? [{ dedupeKey: { $in: candidateKeys } }] : []),
+                ...(candidateEmails.length ? [{ email: { $in: candidateEmails } }] : []),
+                ...(candidateDomains.length ? [{ domain: { $in: candidateDomains } }] : []),
+                ...(candidateNames.length ? [{ normalizedName: { $in: candidateNames } }] : []),
+              ],
+            },
+            { projection: { _id: 0, dedupeKey: 1, email: 1, domain: 1, normalizedName: 1 } }
           )
           .toArray(),
         pendingCol
           .find(
-            { workspaceId, "lead.dedupeKey": { $in: candidateKeys } },
-            { projection: { _id: 0, "lead.dedupeKey": 1 } }
+            { workspaceId },
+            { projection: { _id: 0, "lead.dedupeKey": 1, "lead.email": 1, "lead.domain": 1, "lead.normalizedName": 1 } }
           )
           .toArray(),
       ]);
+
       for (const doc of existingLeads) {
         if (doc.dedupeKey) existingKeys.add(doc.dedupeKey);
+        if (doc.email) existingEmails.add(doc.email.toLowerCase());
+        if (doc.domain) existingDomains.add(doc.domain);
+        if (doc.normalizedName) existingNames.add(doc.normalizedName);
       }
       for (const doc of existingPending) {
         if (doc.lead?.dedupeKey) existingKeys.add(doc.lead.dedupeKey);
+        if (doc.lead?.email) existingEmails.add(doc.lead.email.toLowerCase());
+        if (doc.lead?.domain) existingDomains.add(doc.lead.domain);
+        if (doc.lead?.normalizedName) existingNames.add(doc.lead.normalizedName);
       }
     } catch {
       existingKeys = new Set<string>();
     }
   }
 
-  // Rank verified target-country leads above unverified ones when a country filter is active,
-  // then by score descending, excluding already-seen leads before slicing to `params.count`.
-  const allCandidates = Array.from(dedupedMap.values());
-  const netNewCandidates =
-    existingKeys.size > 0
-      ? allCandidates.filter((l) => !l.dedupeKey || !existingKeys.has(l.dedupeKey))
-      : allCandidates;
-  const duplicatesSkipped = allCandidates.length - netNewCandidates.length;
+  const netNewCandidates = dedupedLeads.filter((l) => {
+    const sig = extractDedupeSignals(l);
+    if (l.dedupeKey && existingKeys.has(l.dedupeKey)) return false;
+    if (sig.email && existingEmails.has(sig.email)) return false;
+    if (sig.domain && existingDomains.has(sig.domain)) return false;
+    if (sig.normalizedName && existingNames.has(sig.normalizedName)) return false;
+    return true;
+  });
+  const duplicatesSkipped = batchDupes + (dedupedLeads.length - netNewCandidates.length);
 
   const sortedUnique = netNewCandidates
     .sort((a, b) => {
@@ -234,6 +372,13 @@ export async function runMultiPlatformSearch(params: SearchLeadsParams): Promise
     clientName: params.clientName,
     offer: params.offer,
   });
+
+  // Preserve filter match reasons in whyThisLead when Groq runs
+  for (const lead of uniqueLeads) {
+    if (lead.matchReasons && lead.matchReasons.length > 0) {
+      lead.whyThisLead = lead.matchReasons.join(", ");
+    }
+  }
 
   let insertedCount = 0;
   let updatedCount = 0;
@@ -264,7 +409,7 @@ export async function runMultiPlatformSearch(params: SearchLeadsParams): Promise
       sourceStats,
       createdAt: new Date().toISOString(),
     };
-    await runsCol.insertOne(runDoc).catch(() => {});
+    await runsCol.insertOne({ ...runDoc, workspaceId } as SearchRun).catch(() => {});
   }
 
   return {
@@ -295,9 +440,10 @@ export async function saveLeadsToCrm(
 
   const ops = leads.map((lead) => {
     const dedupeKey = lead.dedupeKey || buildDedupeKey(lead);
+    const targetWorkspaceId = lead.workspaceId || workspaceId;
     return {
       updateOne: {
-        filter: { dedupeKey },
+        filter: { workspaceId: targetWorkspaceId, dedupeKey },
         update: {
           $set: {
             name: lead.name,
@@ -308,11 +454,16 @@ export async function saveLeadsToCrm(
             followers: lead.followers,
             postsPerWeek: lead.postsPerWeek,
             email: lead.email,
+            emailVerification: lead.emailVerification,
             whatsapp: lead.whatsapp,
             instagram: lead.instagram,
             website: lead.website,
+            domain: lead.domain,
+            normalizedName: lead.normalizedName,
+            companySize: lead.companySize,
             score: lead.score,
             whyThisLead: lead.whyThisLead,
+            matchReasons: lead.matchReasons,
             aiMessage: lead.aiMessage,
             sourcePlatform: lead.sourcePlatform,
             sourceUrl: lead.sourceUrl,
@@ -326,7 +477,7 @@ export async function saveLeadsToCrm(
           $setOnInsert: {
             id: lead.id,
             dedupeKey,
-            workspaceId: lead.workspaceId || workspaceId,
+            workspaceId: targetWorkspaceId,
             createdAt: lead.createdAt || nowIso,
             status: lead.status || "new",
             notes: lead.notes,

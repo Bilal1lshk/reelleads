@@ -78,9 +78,10 @@ function buildTavilyQueries(params: SearchLeadsParams): TavilyQuerySpec[] {
     const location =
       params.city?.trim() || (country ? getHubCity(country) || country : "");
     const typeHint = CLIENT_TYPE_HINTS[types[i % types.length]] || "local business";
+    const kw = params.keywords?.trim() || "";
 
     queries.push({
-      query: [niche, typeHint, location, "official website contact email"]
+      query: [niche, kw, typeHint, location, "official website contact email"]
         .filter(Boolean)
         .join(" "),
       targetCountry: country || undefined,
@@ -89,7 +90,7 @@ function buildTavilyQueries(params: SearchLeadsParams): TavilyQuerySpec[] {
 
     if (queries.length < MAX_QUERIES_PER_RUN) {
       queries.push({
-        query: [niche, location, "instagram whatsapp book appointment"]
+        query: [niche, kw, location, "instagram whatsapp book appointment"]
           .filter(Boolean)
           .join(" "),
         targetCountry: country || undefined,

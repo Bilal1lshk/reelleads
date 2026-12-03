@@ -6,7 +6,7 @@ import type {
   LeadType,
 } from "@/types/lead";
 
-export type WorkspaceId = "default";
+export type WorkspaceId = string;
 
 interface LeadsUIState {
   workspaceId: WorkspaceId;
@@ -51,6 +51,11 @@ interface LeadsUIState {
 
 export const DEFAULT_FILTERS: LeadFilters = {
   search: "",
+  niche: "",
+  location: "",
+  keywords: "",
+  companySize: "all",
+  emailStatus: "all",
   type: "all",
   platform: "all",
   country: "all",
@@ -62,8 +67,8 @@ export const DEFAULT_FILTERS: LeadFilters = {
   dateFrom: "",
   dateTo: "",
   status: "all",
-  qualityOnly: true,
-  showLowScore: false,
+  qualityOnly: false,
+  showLowScore: true,
   sortBy: "score",
   sortDir: "desc",
   page: 1,

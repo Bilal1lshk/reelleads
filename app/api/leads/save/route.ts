@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
+import { requireAuth } from "@/lib/auth";
 import { saveLeadsToCrm } from "@/lib/connectors/orchestrator";
 import { isMongoConfigured } from "@/lib/mongodb";
 import type { Lead } from "@/types/lead";
@@ -10,6 +11,9 @@ const saveLeadsSchema = z.object({
 });
 
 export async function POST(req: NextRequest) {
+  const auth = await requireAuth();
+  if (!auth.ok) return auth.response;
+
   if (!isMongoConfigured()) {
     return NextResponse.json(
       { error: "Database not configured" },
@@ -29,7 +33,7 @@ export async function POST(req: NextRequest) {
 
     const result = await saveLeadsToCrm(
       parsed.data.leads as unknown as Lead[],
-      parsed.data.workspaceId || "default"
+      auth.user.userId
     );
 
     return NextResponse.json(result);

@@ -52,11 +52,13 @@ function buildExaQueries(params: SearchLeadsParams): ExaQuerySpec[] {
     const location = params.city?.trim() || (country ? getHubCity(country) || country : "");
     const clientType = types[i % types.length];
     const clientPhrase = CLIENT_TYPE_PHRASES[clientType];
+    const kw = params.keywords?.trim() || "";
 
     // 1. Direct hiring / outsourcing intent for video & reels editing
     queries.push({
       query: [
         niche,
+        kw,
         clientPhrase,
         location,
         "looking for video editor or reels editor",
@@ -73,6 +75,7 @@ function buildExaQueries(params: SearchLeadsParams): ExaQuerySpec[] {
     queries.push({
       query: [
         niche,
+        kw,
         clientPhrase,
         location,
         "Instagram Reels YouTube Shorts TikTok contact email",

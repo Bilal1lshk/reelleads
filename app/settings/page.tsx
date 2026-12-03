@@ -112,7 +112,15 @@ export default function SettingsPage() {
   const [pass, setPass] = React.useState("");
   const [fromEmail, setFromEmail] = React.useState("");
   const [fromName, setFromName] = React.useState("NicheLeads");
+  const [dailyCap, setDailyCap] = React.useState("50");
+  const [delaySeconds, setDelaySeconds] = React.useState("5");
+  const [imapHost, setImapHost] = React.useState("");
+  const [imapPort, setImapPort] = React.useState("993");
+  const [imapUser, setImapUser] = React.useState("");
+  const [imapPass, setImapPass] = React.useState("");
   const [testEmail, setTestEmail] = React.useState("");
+  const [smtpTestError, setSmtpTestError] = React.useState<string | null>(null);
+  const [smtpTestSuccess, setSmtpTestSuccess] = React.useState<string | null>(null);
 
   React.useEffect(() => {
     if (smtpStatus?.configured) {
@@ -122,6 +130,11 @@ export default function SettingsPage() {
       setUser(smtpStatus.user || "");
       setFromEmail(smtpStatus.fromEmail || "");
       setFromName(smtpStatus.fromName || "NicheLeads");
+      if (smtpStatus.dailyCap) setDailyCap(String(smtpStatus.dailyCap));
+      if (smtpStatus.delaySeconds) setDelaySeconds(String(smtpStatus.delaySeconds));
+      if (smtpStatus.imapHost) setImapHost(smtpStatus.imapHost);
+      if (smtpStatus.imapPort) setImapPort(String(smtpStatus.imapPort));
+      if (smtpStatus.imapUser) setImapUser(smtpStatus.imapUser);
     }
   }, [smtpStatus]);
 
@@ -133,14 +146,23 @@ export default function SettingsPage() {
         port: Number(port) || 587,
         secure,
         user: user.trim(),
-        pass,
+        pass: pass || undefined,
         fromEmail: fromEmail.trim(),
         fromName: fromName.trim() || undefined,
+        dailyCap: Math.max(1, Number(dailyCap) || 50),
+        delaySeconds: Math.max(1, Number(delaySeconds) || 5),
+        imapHost: imapHost.trim() || undefined,
+        imapPort: Number(imapPort) || 993,
+        imapSecure: true,
+        imapUser: imapUser.trim() || undefined,
+        imapPass: imapPass || undefined,
       }),
     onSuccess: () => {
       setPass("");
+      setImapPass("");
+      setSmtpTestError(null);
       queryClient.invalidateQueries({ queryKey: ["smtp-status", workspaceId] });
-      notify("SMTP settings saved");
+      notify("SMTP settings saved & encrypted");
     },
     onError: (err) => {
       notify(
@@ -151,13 +173,19 @@ export default function SettingsPage() {
   });
 
   const testSmtpMutation = useMutation({
-    mutationFn: () => sendTestSmtpEmail(testEmail.trim(), workspaceId),
-    onSuccess: () => notify("Test digest email sent"),
+    mutationFn: () => {
+      setSmtpTestError(null);
+      setSmtpTestSuccess(null);
+      return sendTestSmtpEmail(testEmail.trim(), workspaceId);
+    },
+    onSuccess: () => {
+      setSmtpTestSuccess(`Test email sent successfully to ${testEmail.trim()}`);
+      notify("Test email sent");
+    },
     onError: (err) => {
-      notify(
-        err instanceof Error ? err.message : "Test email failed",
-        "error"
-      );
+      const msg = err instanceof Error ? err.message : "Test email failed";
+      setSmtpTestError(msg);
+      notify(msg, "error");
     },
   });
 
@@ -280,9 +308,9 @@ export default function SettingsPage() {
                 value={pass}
                 onChange={(e) => setPass(e.target.value)}
                 placeholder={
-                  smtpStatus?.configured ? "•••••••• (enter to update)" : "App password"
+                  smtpStatus?.configured ? "•••••••• (leave blank to keep)" : "App password"
                 }
-                required
+                required={!smtpStatus?.configured}
               />
             </div>
             <div>
@@ -307,6 +335,83 @@ export default function SettingsPage() {
                 placeholder="NicheLeads"
               />
             </div>
+            <div>
+              <label className="block text-[11px] text-gray-500 mb-1">
+                Daily Send Cap (emails/day)
+              </label>
+              <Input
+                type="number"
+                min={1}
+                max={1000}
+                value={dailyCap}
+                onChange={(e) => setDailyCap(e.target.value)}
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] text-gray-500 mb-1">
+                Delay Between Sends (seconds)
+              </label>
+              <Input
+                type="number"
+                min={1}
+                max={300}
+                value={delaySeconds}
+                onChange={(e) => setDelaySeconds(e.target.value)}
+              />
+            </div>
+
+            <div className="sm:col-span-2 border-t border-gray-100 pt-3 dark:border-neutral-800">
+              <p className="text-xs font-medium text-gray-700 dark:text-gray-300 mb-2">
+                IMAP Reply Detection (optional)
+              </p>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="block text-[11px] text-gray-500 mb-1">
+                    IMAP Host
+                  </label>
+                  <Input
+                    value={imapHost}
+                    onChange={(e) => setImapHost(e.target.value)}
+                    placeholder="imap.gmail.com"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] text-gray-500 mb-1">
+                    IMAP Port
+                  </label>
+                  <Input
+                    type="number"
+                    value={imapPort}
+                    onChange={(e) => setImapPort(e.target.value)}
+                    placeholder="993"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] text-gray-500 mb-1">
+                    IMAP Username (defaults to SMTP user)
+                  </label>
+                  <Input
+                    value={imapUser}
+                    onChange={(e) => setImapUser(e.target.value)}
+                    placeholder="you@gmail.com"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] text-gray-500 mb-1">
+                    IMAP Password (defaults to SMTP pass)
+                  </label>
+                  <Input
+                    type="password"
+                    value={imapPass}
+                    onChange={(e) => setImapPass(e.target.value)}
+                    placeholder={
+                      smtpStatus?.imapConfigured ? "•••••••• (leave blank to keep)" : "App password"
+                    }
+                  />
+                </div>
+              </div>
+            </div>
+
             <div className="sm:col-span-2 flex justify-end">
               <Button
                 type="submit"
@@ -329,7 +434,7 @@ export default function SettingsPage() {
               type="email"
               value={testEmail}
               onChange={(e) => setTestEmail(e.target.value)}
-              placeholder="Send test digest to..."
+              placeholder="Send test email to..."
               className="flex-1 min-w-[200px]"
               required
             />
@@ -342,6 +447,23 @@ export default function SettingsPage() {
               {testSmtpMutation.isPending ? "Sending..." : "Send test email"}
             </Button>
           </form>
+
+          {smtpTestError && (
+            <div
+              role="alert"
+              className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-900/60 dark:bg-red-950/30 dark:text-red-300"
+            >
+              <strong>SMTP Error:</strong> {smtpTestError}
+            </div>
+          )}
+          {smtpTestSuccess && (
+            <div
+              role="status"
+              className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/30 dark:text-emerald-300"
+            >
+              {smtpTestSuccess}
+            </div>
+          )}
         </section>
       )}
 

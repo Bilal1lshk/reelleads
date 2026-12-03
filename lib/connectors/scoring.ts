@@ -1,5 +1,22 @@
 import { APP_CONFIG, getClientProfile } from "@/lib/config";
-import type { Lead, LeadPlatform, LeadType } from "@/types/lead";
+import type { CompanySizeTier, Lead, LeadPlatform, LeadType } from "@/types/lead";
+
+export interface ScoreFilterContext {
+  niche?: string;
+  countries?: string[];
+  city?: string;
+  clientTypes?: LeadType[];
+  companySize?: CompanySizeTier | "all";
+  keywords?: string;
+}
+
+export function inferCompanySizeTier(followers?: number): CompanySizeTier | undefined {
+  if (typeof followers !== "number" || followers <= 0) return undefined;
+  if (followers < 5_000) return "solo";
+  if (followers < 50_000) return "small";
+  if (followers < 250_000) return "medium";
+  return "large";
+}
 
 export interface ExtractedContacts {
   email?: string;
@@ -85,44 +102,131 @@ export function hasAnyContact(lead: Partial<Lead>): boolean {
 }
 
 export function getScoreBreakdown(
-  lead: Partial<Lead>
+  lead: Partial<Lead>,
+  ctx?: ScoreFilterContext
 ): Array<{ label: string; points: number }> {
-  const rules: Array<{ label: string; points: number }> = [
-    { label: "base", points: 35 },
-  ];
+  const rules: Array<{ label: string; points: number }> = [];
+  const haystack = [
+    lead.name,
+    lead.niche,
+    lead.sourceSnippet,
+    lead.rawText,
+    lead.whyThisLead,
+    lead.website,
+    lead.hiringSignal,
+  ]
+    .filter(Boolean)
+    .join(" ")
+    .toLowerCase();
 
-  if (lead.whatsapp) rules.push({ label: "WhatsApp", points: 20 });
-  if (lead.email) rules.push({ label: "email", points: 18 });
-  if (lead.instagram || lead.website) {
-    rules.push({ label: "social/web", points: 7 });
+  // 1. Filter match signals (up to 55 pts)
+  if (ctx?.niche?.trim()) {
+    const nicheTerms = ctx.niche
+      .split(",")
+      .map((s) => s.trim().toLowerCase())
+      .filter((s) => s.length >= 2);
+    const matchedNiche = nicheTerms.some((term) => haystack.includes(term));
+    if (matchedNiche) {
+      rules.push({ label: "niche match", points: 20 });
+    }
+  } else if (lead.niche?.trim()) {
+    rules.push({ label: "niche match", points: 15 });
   }
 
-  if (typeof lead.postsPerWeek === "number") {
-    if (lead.postsPerWeek >= 5) rules.push({ label: "5+ posts/wk", points: 15 });
-    else if (lead.postsPerWeek >= 3) rules.push({ label: "3+ posts/wk", points: 10 });
-    else if (lead.postsPerWeek >= 1) rules.push({ label: "1+ posts/wk", points: 5 });
+  if ((ctx?.countries && ctx.countries.length > 0) || ctx?.city?.trim()) {
+    const cityMatch =
+      ctx.city?.trim() &&
+      (lead.city?.toLowerCase().includes(ctx.city.trim().toLowerCase()) ||
+        haystack.includes(ctx.city.trim().toLowerCase()));
+    const countryMatch =
+      ctx.countries &&
+      ctx.countries.some(
+        (c) =>
+          lead.country?.toLowerCase() === c.toLowerCase() ||
+          lead.countryVerified
+      );
+    if (cityMatch || countryMatch) {
+      rules.push({ label: "location match", points: 15 });
+    }
+  } else if (lead.countryVerified || (lead.country && lead.country !== "Unknown")) {
+    rules.push({ label: "location match", points: 10 });
   }
 
-  if (typeof lead.followers === "number") {
-    if (lead.followers >= 5_000 && lead.followers <= 250_000) {
-      rules.push({ label: "sweet-spot audience", points: 10 });
-    } else if (lead.followers > 250_000) {
-      rules.push({ label: "large audience", points: 6 });
-    } else if (lead.followers >= 1_000) {
-      rules.push({ label: "1K+ audience", points: 4 });
+  if (ctx?.clientTypes && ctx.clientTypes.length > 0) {
+    if (lead.type && ctx.clientTypes.includes(lead.type)) {
+      rules.push({ label: "type match", points: 10 });
+    }
+  } else if (lead.type) {
+    rules.push({ label: "type match", points: 8 });
+  }
+
+  const sizeTier = lead.companySize || inferCompanySizeTier(lead.followers);
+  if (ctx?.companySize && ctx.companySize !== "all") {
+    if (sizeTier === ctx.companySize) {
+      rules.push({ label: "size match", points: 5 });
+    }
+  } else if (sizeTier) {
+    rules.push({ label: "company size", points: 5 });
+  }
+
+  if (ctx?.keywords?.trim()) {
+    const kwTerms = ctx.keywords
+      .split(/[,\s]+/)
+      .map((s) => s.trim().toLowerCase())
+      .filter((s) => s.length >= 2);
+    if (kwTerms.some((kw) => haystack.includes(kw))) {
+      rules.push({ label: "keyword match", points: 5 });
     }
   }
 
-  if (lead.budgetSignal) rules.push({ label: "budget mention", points: 8 });
-  if (lead.hiringSignal) rules.push({ label: "hiring signal", points: 15 });
-  if (lead.countryVerified) rules.push({ label: "verified country", points: 5 });
+  // 2. Data completeness & verification signals (up to 45 pts)
+  if (lead.email?.trim()) {
+    const ev = lead.emailVerification;
+    if (ev?.status === "verified") {
+      rules.push({ label: "verified email", points: 20 });
+    } else if (ev?.status === "risky") {
+      rules.push({ label: "role email", points: 12 });
+    } else if (ev?.status === "invalid") {
+      rules.push({ label: "invalid email", points: -10 });
+    } else {
+      rules.push({ label: "email", points: 15 });
+    }
+  }
+
+  if (lead.website?.trim()) {
+    rules.push({ label: "has website", points: 10 });
+  }
+  if (lead.whatsapp?.trim() || lead.instagram?.trim()) {
+    rules.push({ label: "direct contact", points: 5 });
+  }
+  if (lead.hiringSignal || lead.budgetSignal) {
+    rules.push({ label: "buying intent", points: 10 });
+  } else if (typeof lead.postsPerWeek === "number" && lead.postsPerWeek >= 3) {
+    rules.push({ label: "active publisher", points: 5 });
+  }
+
+  if (rules.length === 0) {
+    rules.push({ label: "base", points: 20 });
+  }
 
   return rules;
 }
 
-export function computeLeadScore(lead: Partial<Lead>): number {
-  const total = getScoreBreakdown(lead).reduce((acc, r) => acc + r.points, 0);
-  return Math.max(10, Math.min(99, total));
+export function buildMatchReasons(
+  lead: Partial<Lead>,
+  ctx?: ScoreFilterContext
+): string[] {
+  return getScoreBreakdown(lead, ctx)
+    .filter((r) => r.points > 0 && r.label !== "base")
+    .map((r) => r.label);
+}
+
+export function computeLeadScore(
+  lead: Partial<Lead>,
+  ctx?: ScoreFilterContext
+): number {
+  const total = getScoreBreakdown(lead, ctx).reduce((acc, r) => acc + r.points, 0);
+  return Math.max(0, Math.min(100, total));
 }
 
 export async function regenerateLeadMessage(

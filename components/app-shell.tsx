@@ -5,11 +5,13 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import {
+  BarChart3,
   Bookmark,
   Columns3,
   FileSpreadsheet,
   Inbox,
   LayoutGrid,
+  LogOut,
   Mail,
   Menu,
   PanelLeftClose,
@@ -17,9 +19,11 @@ import {
   Repeat,
   Search,
   Settings,
+  Sparkles,
   Users,
   X,
 } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
 import { getOverview, getPendingLeads } from "@/lib/api";
 import { FEATURE_AUTOPILOT, FEATURE_REVIEW_BEFORE_SAVE } from "@/lib/config";
 import { useLeadsStore } from "@/lib/store";
@@ -30,6 +34,7 @@ import { useToast } from "@/components/providers";
 
 const MAIN_NAV_ITEMS = [
   { href: "/", label: "Overview", icon: LayoutGrid },
+  { href: "/demo", label: "Demo", icon: Sparkles },
   { href: "/leads", label: "Leads", icon: Users },
   ...(FEATURE_REVIEW_BEFORE_SAVE
     ? [{ href: "/review", label: "Review", icon: Inbox }]
@@ -40,17 +45,29 @@ const MAIN_NAV_ITEMS = [
     ? [{ href: "/autopilot", label: "Autopilot", icon: Repeat }]
     : []),
   { href: "/campaigns", label: "Campaigns", icon: Mail },
+  { href: "/analytics", label: "Analytics", icon: BarChart3 },
   { href: "/saved", label: "Saved lists", icon: Bookmark },
   { href: "/database", label: "Import/Export", icon: FileSpreadsheet },
 ];
+
+const PUBLIC_SHELL_PATHS = new Set([
+  "/login",
+  "/signup",
+  "/forgot-password",
+  "/reset-password",
+  "/unsubscribe",
+]);
 
 const SETTINGS_NAV_ITEM = { href: "/settings", label: "Settings", icon: Settings };
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
+  const queryClient = useQueryClient();
+  const isPublicPage = PUBLIC_SHELL_PATHS.has(pathname);
   const {
     workspaceId,
+    setWorkspaceId,
     sidebarCollapsed,
     toggleSidebar,
     filters,
@@ -59,16 +76,46 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   } = useLeadsStore();
   const { notify } = useToast();
 
+  const { data: meData } = useQuery<{
+    user: { id: string; email: string; name: string; company?: string } | null;
+  }>({
+    queryKey: ["auth-me"],
+    queryFn: async () => {
+      const res = await fetch("/api/auth/me", { cache: "no-store" });
+      if (!res.ok) return { user: null };
+      return res.json();
+    },
+    enabled: !isPublicPage,
+    staleTime: 60_000,
+    retry: false,
+  });
+
+  const currentUser = meData?.user ?? null;
+
+  React.useEffect(() => {
+    if (currentUser?.id && currentUser.id !== workspaceId) {
+      setWorkspaceId(currentUser.id);
+    }
+  }, [currentUser?.id, setWorkspaceId, workspaceId]);
+
+  const handleLogout = async () => {
+    await fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
+    queryClient.clear();
+    router.push("/login");
+    router.refresh();
+  };
+
   const { data: pendingData } = useQuery({
     queryKey: ["pending-leads", workspaceId, "all"],
     queryFn: () => getPendingLeads(workspaceId),
-    enabled: FEATURE_REVIEW_BEFORE_SAVE,
+    enabled: FEATURE_REVIEW_BEFORE_SAVE && !isPublicPage && Boolean(currentUser),
     staleTime: 15_000,
   });
 
   const { data: overviewData } = useQuery({
     queryKey: ["overview", workspaceId],
     queryFn: () => getOverview(workspaceId),
+    enabled: !isPublicPage && Boolean(currentUser),
     staleTime: 30_000,
   });
 
@@ -109,6 +156,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       router.push("/leads");
     }
   };
+
+  if (isPublicPage) {
+    return <>{children}</>;
+  }
+
+  const initials = currentUser?.name
+    ? currentUser.name
+        .split(/\s+/)
+        .slice(0, 2)
+        .map((p) => p[0]?.toUpperCase() || "")
+        .join("")
+    : "NL";
 
   return (
     <div className="min-h-dvh flex bg-gray-50 text-gray-900 dark:bg-neutral-950 dark:text-gray-100">
@@ -337,15 +396,31 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
 
           <div className="flex items-center gap-2">
+            {currentUser && (
+              <span className="hidden sm:inline-block max-w-[160px] truncate text-xs text-gray-500 dark:text-gray-400">
+                {currentUser.email}
+              </span>
+            )}
             <ThemeToggle />
             <Link
               href="/settings"
               aria-label="Workspace settings"
-              title="Workspace settings"
+              title={currentUser ? `${currentUser.name} (${currentUser.email})` : "Workspace settings"}
               className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-gray-200 bg-gray-50 text-xs font-semibold text-gray-700 transition-colors hover:bg-gray-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 dark:border-neutral-700 dark:bg-neutral-800 dark:text-gray-200 dark:hover:bg-neutral-700"
             >
-              NL
+              {initials}
             </Link>
+            {currentUser && (
+              <button
+                type="button"
+                onClick={handleLogout}
+                aria-label="Sign out"
+                title="Sign out"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-[8px] border border-gray-200 bg-white text-gray-600 hover:bg-gray-50 hover:text-gray-900 dark:border-neutral-800 dark:bg-neutral-900 dark:text-gray-300 dark:hover:bg-neutral-800 cursor-pointer"
+              >
+                <LogOut className="h-3.5 w-3.5" strokeWidth={1.5} />
+              </button>
+            )}
           </div>
         </header>
 

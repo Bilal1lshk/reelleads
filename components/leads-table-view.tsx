@@ -71,6 +71,7 @@ const DEFAULT_COLUMN_ORDER = [
   "country",
   "city",
   "score",
+  "whyThisLead",
   "status",
   "email",
   "whatsapp",
@@ -109,6 +110,7 @@ const COLUMN_LABELS: Record<string, string> = {
   country: "Country",
   city: "City",
   score: "Score",
+  whyThisLead: "Why matched",
   status: "Status",
   email: "Email",
   whatsapp: "WhatsApp",
@@ -603,13 +605,59 @@ export function LeadsTableView({ savedOnly = false }: { savedOnly?: boolean }) {
       }),
       columnHelper.accessor("email", {
         header: "Email",
-        size: 180,
+        size: 220,
+        cell: ({ row }) => {
+          const ev = row.original.emailVerification;
+          const badgeColor =
+            ev?.status === "verified"
+              ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/30 dark:text-emerald-300"
+              : ev?.status === "risky"
+              ? "bg-amber-50 text-amber-700 dark:bg-amber-950/30 dark:text-amber-300"
+              : ev?.status === "invalid"
+              ? "bg-red-50 text-red-700 dark:bg-red-950/30 dark:text-red-300"
+              : "";
+          const badgeLabel =
+            ev?.status === "verified"
+              ? "Verified"
+              : ev?.status === "risky"
+              ? ev.isRoleAddress
+                ? "Role"
+                : "Risky"
+              : ev?.status === "invalid"
+              ? "Invalid"
+              : "";
+          return (
+            <div className="flex items-center gap-1.5 min-w-0">
+              <InlineTextCell
+                value={row.original.email || ""}
+                placeholder="Add email"
+                onSave={(v) => inlineSave(row.original.id, { email: v.trim() })}
+              />
+              {badgeLabel && (
+                <span
+                  title={`MX: ${ev?.mxValid === true ? "valid" : ev?.mxValid === false ? "missing" : "unknown"}${ev?.isRoleAddress ? " · Role address" : ""}${ev?.isDisposable ? " · Disposable" : ""}`}
+                  className={cn(
+                    "shrink-0 rounded px-1.5 py-0.5 text-[10px] font-medium",
+                    badgeColor
+                  )}
+                >
+                  {badgeLabel}
+                </span>
+              )}
+            </div>
+          );
+        },
+      }),
+      columnHelper.accessor("whyThisLead", {
+        header: "Why matched",
+        size: 210,
         cell: ({ row }) => (
-          <InlineTextCell
-            value={row.original.email || ""}
-            placeholder="Add email"
-            onSave={(v) => inlineSave(row.original.id, { email: v.trim() })}
-          />
+          <span
+            title={row.original.whyThisLead}
+            className="block max-w-[200px] truncate text-xs text-gray-600 dark:text-gray-400"
+          >
+            {row.original.whyThisLead || "—"}
+          </span>
         ),
       }),
       columnHelper.accessor("whatsapp", {
@@ -1000,12 +1048,79 @@ export function LeadsTableView({ savedOnly = false }: { savedOnly?: boolean }) {
           </select>
 
           <Input
+            aria-label="Filter by niche"
+            value={filters.niche ?? ""}
+            onChange={(e) =>
+              applyFilters({ ...filters, niche: e.target.value, page: 1 })
+            }
+            placeholder="Niche..."
+            className="h-8 w-28 text-xs"
+          />
+
+          <Input
+            aria-label="Filter by location"
+            value={filters.location ?? ""}
+            onChange={(e) =>
+              applyFilters({ ...filters, location: e.target.value, page: 1 })
+            }
+            placeholder="City/Location..."
+            className="h-8 w-28 text-xs"
+          />
+
+          <Input
             aria-label="Filter by country"
             value={filters.country === "all" ? "" : filters.country ?? ""}
             onChange={(e) =>
               setCountryFilter(e.target.value.trim() || "all")
             }
             placeholder="Country..."
+            className="h-8 w-28 text-xs"
+          />
+
+          <select
+            aria-label="Filter by company size"
+            value={filters.companySize ?? "all"}
+            onChange={(e) =>
+              applyFilters({
+                ...filters,
+                companySize: e.target.value as Lead["companySize"] | "all",
+                page: 1,
+              })
+            }
+            className="h-8 rounded-lg border border-gray-200 bg-white px-2 text-xs dark:border-neutral-800 dark:bg-neutral-950"
+          >
+            <option value="all">All sizes</option>
+            <option value="solo">Solo (&lt;5K)</option>
+            <option value="small">Small (5K–50K)</option>
+            <option value="medium">Medium (50K–250K)</option>
+            <option value="large">Large (250K+)</option>
+          </select>
+
+          <select
+            aria-label="Filter by email verification"
+            value={filters.emailStatus ?? "all"}
+            onChange={(e) =>
+              applyFilters({
+                ...filters,
+                emailStatus: e.target.value as "all" | "verified" | "risky" | "invalid",
+                page: 1,
+              })
+            }
+            className="h-8 rounded-lg border border-gray-200 bg-white px-2 text-xs dark:border-neutral-800 dark:bg-neutral-950"
+          >
+            <option value="all">All emails</option>
+            <option value="verified">Verified MX</option>
+            <option value="risky">Role / Risky</option>
+            <option value="invalid">Invalid</option>
+          </select>
+
+          <Input
+            aria-label="Filter by keywords"
+            value={filters.keywords ?? ""}
+            onChange={(e) =>
+              applyFilters({ ...filters, keywords: e.target.value, page: 1 })
+            }
+            placeholder="Keywords..."
             className="h-8 w-28 text-xs"
           />
 

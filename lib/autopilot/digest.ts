@@ -1,4 +1,5 @@
 import nodemailer from "nodemailer";
+import { decryptSecret } from "@/lib/crypto";
 import { getWorkspaceSettingsCollection, isMongoConfigured } from "@/lib/mongodb";
 import { PLATFORM_LABELS } from "@/lib/utils";
 import type { Lead } from "@/types/lead";
@@ -11,6 +12,14 @@ export interface ResolvedSmtpConfig {
   pass: string;
   fromEmail: string;
   fromName?: string;
+  dailyCap: number;
+  delaySeconds: number;
+  maxRetries: number;
+  imapHost?: string;
+  imapPort?: number;
+  imapSecure?: boolean;
+  imapUser?: string;
+  imapPass?: string;
   source: "database" | "env";
 }
 
@@ -22,6 +31,14 @@ export interface SmtpPublicStatus {
   user?: string;
   fromEmail?: string;
   fromName?: string;
+  dailyCap?: number;
+  delaySeconds?: number;
+  maxRetries?: number;
+  imapHost?: string;
+  imapPort?: number;
+  imapSecure?: boolean;
+  imapUser?: string;
+  imapConfigured?: boolean;
   source: "database" | "env" | "none";
 }
 
@@ -41,9 +58,17 @@ export async function resolveSmtpConfig(
           port: doc.port || 587,
           secure: Boolean(doc.secure),
           user: doc.user,
-          pass: doc.pass,
+          pass: decryptSecret(doc.pass),
           fromEmail: doc.fromEmail,
           fromName: doc.fromName,
+          dailyCap: doc.dailyCap ?? 50,
+          delaySeconds: doc.delaySeconds ?? 5,
+          maxRetries: doc.maxRetries ?? 3,
+          imapHost: doc.imapHost,
+          imapPort: doc.imapPort ?? 993,
+          imapSecure: doc.imapSecure ?? true,
+          imapUser: doc.imapUser,
+          imapPass: doc.imapPass ? decryptSecret(doc.imapPass) : undefined,
           source: "database",
         };
       }
@@ -66,7 +91,10 @@ export async function resolveSmtpConfig(
       user,
       pass,
       fromEmail,
-      fromName: "NicheLeads",
+      fromName: process.env.SMTP_FROM_NAME?.trim() || "NicheLeads",
+      dailyCap: Number(process.env.SMTP_DAILY_CAP || 50),
+      delaySeconds: Number(process.env.SMTP_DELAY_SECONDS || 5),
+      maxRetries: 3,
       source: "env",
     };
   }
@@ -89,7 +117,39 @@ export async function getSmtpPublicStatus(
     user: cfg.user,
     fromEmail: cfg.fromEmail,
     fromName: cfg.fromName,
+    dailyCap: cfg.dailyCap,
+    delaySeconds: cfg.delaySeconds,
+    maxRetries: cfg.maxRetries,
+    imapHost: cfg.imapHost,
+    imapPort: cfg.imapPort,
+    imapSecure: cfg.imapSecure,
+    imapUser: cfg.imapUser,
+    imapConfigured: Boolean(cfg.imapHost && (cfg.imapUser || cfg.user) && (cfg.imapPass || cfg.pass)),
     source: cfg.source,
+  };
+}
+
+function formatSmtpError(err: unknown): { message: string; responseCode?: number } {
+  if (!err || typeof err !== "object") {
+    return { message: "SMTP send failed" };
+  }
+  const e = err as {
+    message?: string;
+    code?: string;
+    responseCode?: number;
+    response?: string;
+    command?: string;
+  };
+  const parts: string[] = [];
+  if (e.code) parts.push(`[${e.code}]`);
+  if (e.responseCode) parts.push(`(${e.responseCode})`);
+  if (e.message) parts.push(e.message);
+  if (e.response && !e.message?.includes(e.response)) {
+    parts.push(`— ${e.response}`);
+  }
+  return {
+    message: parts.join(" ").trim() || "SMTP send failed",
+    responseCode: typeof e.responseCode === "number" ? e.responseCode : undefined,
   };
 }
 
@@ -98,12 +158,24 @@ export async function sendSmtpMail(options: {
   to: string;
   subject: string;
   text: string;
-}): Promise<{ ok: true } | { ok: false; reason: "no_smtp" | "error"; error?: string }> {
-  const cfg = await resolveSmtpConfig(options.workspaceId || "default");
+  html?: string;
+  headers?: Record<string, string>;
+  verifyConnection?: boolean;
+}): Promise<
+  | { ok: true; messageId?: string }
+  | { ok: false; reason: "no_smtp" | "error"; error?: string; responseCode?: number }
+> {
+  // Resolve user's workspace SMTP first, then fallback to system "default" / env SMTP
+  let cfg = await resolveSmtpConfig(options.workspaceId || "default");
+  if (!cfg && options.workspaceId && options.workspaceId !== "default") {
+    cfg = await resolveSmtpConfig("default");
+  }
   if (!cfg) {
     // Optional Resend fallback if someone configured RESEND_API_KEY
     const resendKey = process.env.RESEND_API_KEY?.trim();
-    const resendFrom = process.env.DIGEST_FROM_EMAIL?.trim();
+    const resendFrom =
+      process.env.RESEND_FROM_EMAIL?.trim() ||
+      process.env.DIGEST_FROM_EMAIL?.trim();
     if (resendKey && resendFrom) {
       try {
         const res = await fetch("https://api.resend.com/emails", {
@@ -117,14 +189,19 @@ export async function sendSmtpMail(options: {
             to: [options.to],
             subject: options.subject,
             text: options.text,
+            ...(options.html ? { html: options.html } : {}),
           }),
         });
-        if (res.ok) return { ok: true };
-        const errBody = (await res.json().catch(() => ({}))) as { message?: string };
+        const body = (await res.json().catch(() => ({}))) as {
+          id?: string;
+          message?: string;
+        };
+        if (res.ok) return { ok: true, messageId: body.id };
         return {
           ok: false,
           reason: "error",
-          error: errBody.message || `Resend failed (${res.status})`,
+          error: body.message || `Resend failed (${res.status})`,
+          responseCode: res.status,
         };
       } catch (err) {
         return {
@@ -146,25 +223,36 @@ export async function sendSmtpMail(options: {
         user: cfg.user,
         pass: cfg.pass,
       },
+      connectionTimeout: 10_000,
+      greetingTimeout: 10_000,
+      socketTimeout: 15_000,
     });
+
+    if (options.verifyConnection) {
+      await transporter.verify();
+    }
 
     const from = cfg.fromName
       ? `${cfg.fromName} <${cfg.fromEmail}>`
       : cfg.fromEmail;
 
-    await transporter.sendMail({
+    const info = await transporter.sendMail({
       from,
       to: options.to,
       subject: options.subject,
       text: options.text,
+      ...(options.html ? { html: options.html } : {}),
+      ...(options.headers ? { headers: options.headers } : {}),
     });
 
-    return { ok: true };
+    return { ok: true, messageId: info.messageId };
   } catch (err) {
+    const formatted = formatSmtpError(err);
     return {
       ok: false,
       reason: "error",
-      error: err instanceof Error ? err.message : "SMTP send failed",
+      error: formatted.message,
+      responseCode: formatted.responseCode,
     };
   }
 }
