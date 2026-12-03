@@ -723,3 +723,31 @@ export async function saveWorkspacePreferences(payload: {
   }
   return res.json();
 }
+
+export async function getWorkspaceBusinessProfile(): Promise<{
+  profile: import("@/types/lead").WorkspaceBusinessProfile;
+}> {
+  const res = await fetch("/api/settings/business-profile", {
+    cache: "no-store",
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error || "Failed to load business details");
+  }
+  return res.json();
+}
+
+export async function saveWorkspaceBusinessProfile(
+  profile: import("@/types/lead").WorkspaceBusinessProfile
+): Promise<{ profile: import("@/types/lead").WorkspaceBusinessProfile }> {
+  const res = await fetch("/api/settings/business-profile", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(profile),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error || "Failed to save business details");
+  }
+  return res.json();
+}

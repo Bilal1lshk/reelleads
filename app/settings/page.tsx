@@ -3,18 +3,27 @@
 import * as React from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  getWorkspaceBusinessProfile,
   getHealthStatus,
   getSmtpStatus,
   getWorkspacePreferences,
+  saveWorkspaceBusinessProfile,
   saveSmtpSettings,
   saveWorkspacePreferences,
   sendTestSmtpEmail,
 } from "@/lib/api";
-import { FEATURE_AUTOPILOT, FEATURE_REVIEW_BEFORE_SAVE } from "@/lib/config";
+import {
+  DEFAULT_BUSINESS_PROFILE,
+  FEATURE_AUTOPILOT,
+  FEATURE_REVIEW_BEFORE_SAVE,
+} from "@/lib/config";
 import { useLeadsStore } from "@/lib/store";
+import { LEAD_TYPE_LABELS } from "@/lib/utils";
+import type { LeadType } from "@/types/lead";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/components/providers";
 
 export default function SettingsPage() {
@@ -37,6 +46,70 @@ export default function SettingsPage() {
     queryKey: ["workspace-prefs", workspaceId],
     queryFn: () => getWorkspacePreferences(workspaceId),
     enabled: FEATURE_REVIEW_BEFORE_SAVE,
+  });
+
+  const businessProfileQuery = useQuery({
+    queryKey: ["business-profile", workspaceId],
+    queryFn: getWorkspaceBusinessProfile,
+  });
+  const { data: businessProfileData } = businessProfileQuery;
+
+  const [businessName, setBusinessName] = React.useState(
+    DEFAULT_BUSINESS_PROFILE.businessName
+  );
+  const [offer, setOffer] = React.useState(DEFAULT_BUSINESS_PROFILE.offer);
+  const [valueProposition, setValueProposition] = React.useState(
+    DEFAULT_BUSINESS_PROFILE.valueProposition
+  );
+  const [idealCustomer, setIdealCustomer] = React.useState(
+    DEFAULT_BUSINESS_PROFILE.idealCustomer
+  );
+  const [targetNiches, setTargetNiches] = React.useState(
+    DEFAULT_BUSINESS_PROFILE.niches.join(", ")
+  );
+  const [clientTypes, setClientTypes] = React.useState<LeadType[]>(
+    DEFAULT_BUSINESS_PROFILE.clientTypes
+  );
+  const [tone, setTone] = React.useState(DEFAULT_BUSINESS_PROFILE.tone);
+  const [profileInitialized, setProfileInitialized] = React.useState(false);
+
+  React.useEffect(() => {
+    const profile = businessProfileData?.profile;
+    if (!profile || profileInitialized) return;
+    setBusinessName(profile.businessName);
+    setOffer(profile.offer);
+    setValueProposition(profile.valueProposition);
+    setIdealCustomer(profile.idealCustomer);
+    setTargetNiches(profile.niches.join(", "));
+    setClientTypes(profile.clientTypes);
+    setTone(profile.tone);
+    setProfileInitialized(true);
+  }, [businessProfileData, profileInitialized]);
+
+  const businessProfileMutation = useMutation({
+    mutationFn: () =>
+      saveWorkspaceBusinessProfile({
+        businessName: businessName.trim(),
+        offer: offer.trim(),
+        valueProposition: valueProposition.trim(),
+        idealCustomer: idealCustomer.trim(),
+        niches: targetNiches
+          .split(",")
+          .map((niche) => niche.trim())
+          .filter(Boolean),
+        clientTypes,
+        tone: tone.trim(),
+      }),
+    onSuccess: ({ profile }) => {
+      queryClient.setQueryData(["business-profile", workspaceId], { profile });
+      notify("Business details saved");
+    },
+    onError: (err) => {
+      notify(
+        err instanceof Error ? err.message : "Failed to save business details",
+        "error"
+      );
+    },
   });
 
   const [browserNotify, setBrowserNotify] = React.useState(false);
@@ -203,6 +276,145 @@ export default function SettingsPage() {
           </p>
         </div>
         <ThemeToggle />
+      </section>
+
+      <section className="rounded-lg border border-gray-200 bg-white p-4 space-y-4 dark:border-neutral-800 dark:bg-neutral-900">
+        <div>
+          <h2 className="text-sm font-semibold">Business details</h2>
+          <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+            Set your offer and ideal customers. Find leads uses your niches and client types as defaults, and campaign drafts use your pitch.
+          </p>
+          {businessProfileQuery.isError && (
+            <p role="alert" className="mt-2 text-xs text-red-600 dark:text-red-400">
+              Could not load saved business details. You can still enter and save them below.
+            </p>
+          )}
+        </div>
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            businessProfileMutation.mutate();
+          }}
+          className="space-y-3"
+        >
+          <div>
+            <label className="mb-1 block text-[11px] text-gray-500">
+              Business or sender name
+            </label>
+            <Input
+              value={businessName}
+              onChange={(event) => setBusinessName(event.target.value)}
+              placeholder="Used in message sign-offs"
+              maxLength={120}
+            />
+          </div>
+          <div>
+            <label className="mb-1 block text-[11px] text-gray-500">
+              What do you offer?
+            </label>
+            <Textarea
+              value={offer}
+              onChange={(event) => setOffer(event.target.value)}
+              placeholder="Describe the service or product you sell"
+              rows={2}
+              maxLength={500}
+              required
+            />
+          </div>
+          <div>
+            <label className="mb-1 block text-[11px] text-gray-500">
+              Why is it useful to your customers?
+            </label>
+            <Textarea
+              value={valueProposition}
+              onChange={(event) => setValueProposition(event.target.value)}
+              placeholder="Describe the specific outcome you help with. Avoid unsupported claims."
+              rows={2}
+              maxLength={800}
+            />
+          </div>
+          <div>
+            <label className="mb-1 block text-[11px] text-gray-500">
+              Ideal customers
+            </label>
+            <Textarea
+              value={idealCustomer}
+              onChange={(event) => setIdealCustomer(event.target.value)}
+              placeholder="Describe the businesses or people you want to reach"
+              rows={2}
+              maxLength={800}
+            />
+          </div>
+          <div>
+            <label className="mb-1 block text-[11px] text-gray-500">
+              Target niches, comma-separated
+            </label>
+            <Input
+              value={targetNiches}
+              onChange={(event) => setTargetNiches(event.target.value)}
+              placeholder="Fitness, SaaS, real estate"
+            />
+            <p className="mt-1 text-[11px] text-gray-500">
+              Up to eight niches. You can change them for each search.
+            </p>
+          </div>
+          <fieldset>
+            <legend className="mb-2 text-[11px] text-gray-500">
+              Client types to preselect in Find leads
+            </legend>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+              {(Object.keys(LEAD_TYPE_LABELS) as LeadType[]).map((type) => (
+                <label
+                  key={type}
+                  className="flex items-center gap-2 text-xs text-gray-700 dark:text-gray-300"
+                >
+                  <input
+                    type="checkbox"
+                    checked={clientTypes.includes(type)}
+                    onChange={(event) =>
+                      setClientTypes((current) =>
+                        event.target.checked
+                          ? [...current, type]
+                          : current.filter((value) => value !== type)
+                      )
+                    }
+                    className="h-3.5 w-3.5 accent-indigo-600"
+                  />
+                  {LEAD_TYPE_LABELS[type]}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          <div>
+            <label className="mb-1 block text-[11px] text-gray-500">
+              Outreach tone
+            </label>
+            <Input
+              value={tone}
+              onChange={(event) => setTone(event.target.value)}
+              placeholder="Direct and helpful"
+              maxLength={80}
+              required
+            />
+          </div>
+          <div className="flex justify-end border-t border-gray-100 pt-3 dark:border-neutral-800">
+            <Button
+              type="submit"
+              size="sm"
+              disabled={
+                businessProfileMutation.isPending ||
+                clientTypes.length === 0 ||
+                !targetNiches.trim() ||
+                !offer.trim() ||
+                !tone.trim()
+              }
+            >
+              {businessProfileMutation.isPending
+                ? "Saving..."
+                : "Save business details"}
+            </Button>
+          </div>
+        </form>
       </section>
 
       {FEATURE_REVIEW_BEFORE_SAVE && (

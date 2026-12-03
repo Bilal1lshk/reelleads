@@ -248,6 +248,61 @@ export default function CampaignsPage() {
     },
   });
 
+  const generateCopyMutation = useMutation({
+    mutationFn: async () => {
+      const followUpDelays = [
+        ...(enableDay3 ? [3] : []),
+        ...(enableDay7 ? [7] : []),
+      ];
+      const res = await fetch("/api/campaigns/generate-copy", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          leadIds: selectedRecipients.map((lead) => lead.id),
+          followUpDelays,
+        }),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        error?: string;
+        subject?: string;
+        body?: string;
+        followUps?: Array<{
+          step: number;
+          delayDays: number;
+          subject: string;
+          body: string;
+        }>;
+      };
+      if (!res.ok) {
+        throw new Error(data.error || "Failed to generate campaign drafts");
+      }
+      return data;
+    },
+    onSuccess: (data) => {
+      if (data.subject) setSubject(data.subject);
+      if (data.body) setBodyTemplate(data.body);
+      const day3 = data.followUps?.find((followUp) => followUp.delayDays === 3);
+      const day7 = data.followUps?.find((followUp) => followUp.delayDays === 7);
+      if (day3) {
+        setDay3Subject(day3.subject);
+        setDay3Body(day3.body);
+      }
+      if (day7) {
+        setDay7Subject(day7.subject);
+        setDay7Body(day7.body);
+      }
+      setUseAiPitch(false);
+      if (selectedRecipients[0]) setPreviewId(selectedRecipients[0].id);
+      notify("Editable campaign drafts generated");
+    },
+    onError: (err) => {
+      notify(
+        err instanceof Error ? err.message : "Failed to generate campaign drafts",
+        "error"
+      );
+    },
+  });
+
   const createCampaignMutation = useMutation({
     mutationFn: async () => {
       const followUps: CampaignFollowUpStep[] = [];
@@ -832,6 +887,32 @@ export default function CampaignsPage() {
                 onChange={(e) => setCampaignName(e.target.value)}
                 placeholder="e.g. SaaS Founders Outreach"
               />
+            </div>
+
+            <div className="space-y-2 border-t border-gray-100 pt-3 dark:border-neutral-800">
+              <Button
+                type="button"
+                variant="outline"
+                className="w-full"
+                disabled={
+                  selectedRecipients.length === 0 ||
+                  generateCopyMutation.isPending ||
+                  createCampaignMutation.isPending
+                }
+                onClick={() => generateCopyMutation.mutate()}
+              >
+                {generateCopyMutation.isPending ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Mail className="h-4 w-4" />
+                )}
+                {generateCopyMutation.isPending
+                  ? "Generating drafts..."
+                  : `Generate campaign drafts for ${selectedRecipients.length} leads`}
+              </Button>
+              <p className="text-[11px] text-gray-500 dark:text-gray-400">
+                Uses your saved business details and selected leads. Contact details are not included in the generation request. Review and edit the drafts below; no email is sent until you choose Queue Campaign.
+              </p>
             </div>
 
             <div className="grid grid-cols-2 gap-3 border-t border-gray-100 pt-3 dark:border-neutral-800">

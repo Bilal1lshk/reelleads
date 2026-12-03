@@ -334,6 +334,10 @@ export default function OverviewPage() {
               )}
           </div>
 
+          <p className="text-sm text-gray-500 dark:text-gray-400">
+            Leads, follow-ups, and recent activity.
+          </p>
+
           {isLoading ? (
             <Skeleton className="h-4 w-56" />
           ) : data?.lastSearch ? (
@@ -376,7 +380,7 @@ export default function OverviewPage() {
             className="min-h-[44px] sm:min-h-0 text-xs text-gray-600 dark:text-gray-300"
             onClick={() => setTourOpen((v) => !v)}
           >
-            System guide
+            Walkthrough
           </Button>
           {pendingCount > 0 && (
             <Link href="/review">
@@ -418,7 +422,6 @@ export default function OverviewPage() {
       {/* Client Acquisition System Demo Walkthrough */}
       {!isLoading && (
         <ClientAcquisitionTour
-          hasLeads={(data?.stats?.total ?? 0) > 0}
           openOverride={tourOpen}
           onCloseOverride={() => setTourOpen(false)}
         />
@@ -454,7 +457,7 @@ export default function OverviewPage() {
                       "mt-1 text-[28px] leading-tight font-semibold tabular-nums",
                       isZero
                         ? "text-gray-400 dark:text-neutral-500"
-                        : "text-gray-900 dark:text-gray-100"
+                        : "text-indigo-600 dark:text-indigo-400"
                     )}
                   >
                     {item.value}
@@ -759,17 +762,7 @@ export default function OverviewPage() {
                         )}
                       </div>
 
-                      <div className="flex flex-wrap items-center gap-1.5 opacity-100 lg:opacity-0 lg:group-hover:opacity-100 lg:group-focus-within:opacity-100 transition-opacity">
-                        {lead.sourceUrl && (
-                          <a
-                            href={buildExternalUrl(lead.sourceUrl)}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex min-h-[44px] sm:min-h-[28px] items-center rounded-[8px] border border-gray-200 bg-white px-2.5 text-xs font-medium text-gray-700 hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 dark:border-neutral-700 dark:bg-neutral-900 dark:text-gray-200 dark:hover:bg-neutral-800"
-                          >
-                            Open source
-                          </a>
-                        )}
+                      <div className="flex flex-wrap items-center gap-1.5 opacity-100 transition-opacity duration-200 lg:opacity-0 lg:group-hover:opacity-100 lg:group-focus-within:opacity-100">
                         <button
                           type="button"
                           onClick={() => handleCopyMessage(lead)}

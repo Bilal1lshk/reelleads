@@ -1,7 +1,13 @@
 import { extractLeadHookContext } from "@/lib/hooks/extract-context";
-import { APP_CONFIG, getClientProfile } from "@/lib/config";
+import { getWorkspaceBusinessProfile } from "@/lib/business-profile";
+import { APP_CONFIG, DEFAULT_BUSINESS_PROFILE } from "@/lib/config";
 import { stripPersonalNames } from "@/lib/utils";
-import type { Lead, LeadHookContext, LeadMessages } from "@/types/lead";
+import type {
+  Lead,
+  LeadHookContext,
+  LeadMessages,
+  WorkspaceBusinessProfile,
+} from "@/types/lead";
 
 const PLACEHOLDER_RE = /\[(?:your\s+)?name\]|\[company\]|\[channel\]|\{\{[^}]+\}\}/i;
 const EMOJI_RE = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u;
@@ -13,28 +19,36 @@ function wordCount(text: string): number {
 
 function buildFallbackMessages(
   lead: Partial<Lead>,
-  tone?: string
+  tone: string,
+  profile: WorkspaceBusinessProfile
 ): LeadMessages {
+  const businessName = profile.businessName.trim() || "The team";
+  const audience = profile.idealCustomer.trim();
+  const offer = profile.offer.trim();
   const base =
     stripPersonalNames(lead.aiMessage)?.trim() ||
-    `Hi${lead.name ? ` ${lead.name}` : ""}, I'm a freelance video editor specializing in short-form and YouTube editing. Are you currently looking for editing support?`;
+    `Hi${lead.name ? ` ${lead.name}` : ""}, ${
+      audience
+        ? `I work with ${audience} and offer ${offer}.`
+        : `I offer ${offer}.`
+    } Would you be open to a short conversation about whether it could help?`;
 
   const shortDm = base.length <= 280 ? base : `${base.slice(0, 277).trim()}...`;
 
   return {
     shortDm,
     email: {
-      subject: `Video editing for ${lead.name || "your content"}`,
-      body: `${base}\n\nBest,\nVideo Editor`,
+      subject: `A question about ${lead.niche || "your work"}`,
+      body: `${base}\n\nBest,\n${businessName}`,
     },
     loomScript: [
-      `1. Quick intro for ${lead.name || "you"} — I'm a freelance video editor.`,
+      `1. Quick introduction from ${businessName}.`,
       `2. ${base}`,
-      "3. I focus on clean pacing, retention-focused cuts, and fast turnaround.",
-      "4. Happy to edit a quick sample clip so you can judge the fit.",
+      `3. I offer ${offer}.`,
+      `4. ${profile.valueProposition || "I can share more details if useful."}`,
       "5. Open to a quick chat this week?",
     ].join("\n"),
-    followUp: `Following up on my note above — happy to share a quick sample edit if you're still looking for video editing help. Worth a quick look?`,
+    followUp: `Following up on my note about ${offer}. Would it be useful to talk about this?`,
     generatedAt: new Date().toISOString(),
     tone,
   };
@@ -86,13 +100,17 @@ async function callGroqForMessages(
   lead: Partial<Lead>,
   context: LeadHookContext,
   tone: string,
-  offer: string,
+  profile: WorkspaceBusinessProfile,
   retryReason?: string
 ): Promise<LeadMessages | null> {
   const apiKey = process.env.Groq_API_KEY || process.env.GROQ_API_KEY;
   if (!apiKey) return null;
 
-  const systemPrompt = `You write outreach messages for a freelance video editor (sign off as "Video Editor", offer: ${offer}).
+  const businessName = profile.businessName.trim() || "the business";
+  const systemPrompt = `You write first-person outreach messages for ${businessName}.
+Offer: ${profile.offer}
+Value proposition: ${profile.valueProposition || "Not provided"}
+Ideal customer: ${profile.idealCustomer || "Not provided"}
 Return strict JSON matching:
 {
   "shortDm": "string (max 280 chars)",
@@ -107,7 +125,9 @@ STRICT RULES:
 4. No ungrounded flattery and NO emojis.
 5. No placeholders like [Name], [Your Name], or [Company].
 6. End with one clear, low-pressure question.
-7. Tone: ${tone}.${retryReason ? `\nPREVIOUS ATTEMPT REJECTED (${retryReason}). Fix it strictly.` : ""}`;
+7. Tone: ${tone}.
+8. Use the supplied offer and value proposition accurately. Do not invent capabilities.
+9. Sign off as "${businessName}" when a business name is provided; otherwise omit a sender name.${retryReason ? `\nPREVIOUS ATTEMPT REJECTED (${retryReason}). Fix it strictly.` : ""}`;
 
   const userPayload = {
     name: lead.name || "",
@@ -119,6 +139,10 @@ STRICT RULES:
     requirements: context.requirements || [],
     country: lead.country || "",
     city: lead.city || "",
+    businessName: profile.businessName,
+    offer: profile.offer,
+    valueProposition: profile.valueProposition,
+    idealCustomer: profile.idealCustomer,
   };
 
   const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
@@ -170,12 +194,19 @@ STRICT RULES:
 
 export async function generateHookMessagesForLead(
   lead: Partial<Lead>,
-  options?: { tone?: string; workspaceId?: string }
+  options?: {
+    tone?: string;
+    workspaceId?: string;
+    businessProfile?: WorkspaceBusinessProfile;
+  }
 ): Promise<{ hookContext: LeadHookContext; messages: LeadMessages }> {
   const hookContext = extractLeadHookContext(lead);
-  const tone = options?.tone?.trim() || "Direct & helpful";
-  const profile = getClientProfile(options?.workspaceId);
-  const offer = profile.offer;
+  const profile =
+    options?.businessProfile ||
+    (options?.workspaceId
+      ? await getWorkspaceBusinessProfile(options.workspaceId)
+      : DEFAULT_BUSINESS_PROFILE);
+  const tone = options?.tone?.trim() || profile.tone;
 
   const allowedContextText = [
     lead.name,
@@ -186,19 +217,22 @@ export async function generateHookMessagesForLead(
     lead.budgetSignal,
     hookContext.basedOn,
     ...(hookContext.requirements || []),
+    profile.offer,
+    profile.valueProposition,
+    profile.idealCustomer,
   ]
     .filter(Boolean)
     .join(" ");
 
   try {
-    let attempt = await callGroqForMessages(lead, hookContext, tone, offer);
+    let attempt = await callGroqForMessages(lead, hookContext, tone, profile);
     if (attempt) {
       const err = validateGeneratedMessages(attempt, allowedContextText);
       if (!err) {
         return { hookContext, messages: attempt };
       }
       // Retry once on validation failure
-      attempt = await callGroqForMessages(lead, hookContext, tone, offer, err);
+      attempt = await callGroqForMessages(lead, hookContext, tone, profile, err);
       if (attempt && !validateGeneratedMessages(attempt, allowedContextText)) {
         return { hookContext, messages: attempt };
       }
@@ -209,6 +243,6 @@ export async function generateHookMessagesForLead(
 
   return {
     hookContext,
-    messages: buildFallbackMessages(lead, tone),
+    messages: buildFallbackMessages(lead, tone, profile),
   };
 }

@@ -308,7 +308,18 @@ export interface WorkspaceSmtpSettings {
   imapUser?: string;
   imapPass?: string;
   reviewAutopilotLeads?: boolean;
+  businessProfile?: WorkspaceBusinessProfile;
   updatedAt: string;
+}
+
+export interface WorkspaceBusinessProfile {
+  businessName: string;
+  offer: string;
+  valueProposition: string;
+  idealCustomer: string;
+  niches: string[];
+  clientTypes: LeadType[];
+  tone: string;
 }
 
 export interface UserAccount {

@@ -1,5 +1,5 @@
 import { EUROPE_COUNTRIES } from "@/lib/countries";
-import type { LeadType } from "@/types/lead";
+import type { LeadType, WorkspaceBusinessProfile } from "@/types/lead";
 
 export const FEATURE_HOOKS = true;
 export const FEATURE_AUTOPILOT = true;
@@ -35,6 +35,16 @@ export const DEFAULT_PROFILE: ClientProfile = {
 };
 
 export const CLIENT_PROFILES: ClientProfile[] = [DEFAULT_PROFILE];
+
+export const DEFAULT_BUSINESS_PROFILE: WorkspaceBusinessProfile = {
+  businessName: "",
+  offer: DEFAULT_PROFILE.offer,
+  valueProposition: "",
+  idealCustomer: APP_CONFIG.targetClients,
+  niches: DEFAULT_PROFILE.niches,
+  clientTypes: DEFAULT_PROFILE.clientTypes,
+  tone: "Direct and helpful",
+};
 
 export function getClientProfile(_name?: string): ClientProfile {
   return DEFAULT_PROFILE;

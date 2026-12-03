@@ -2,55 +2,31 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowLeft,
   ArrowRight,
   BarChart3,
-  Bot,
-  Check,
-  ChevronRight,
   CircleCheck,
   Clock,
   Columns3,
-  Facebook,
-  Globe,
   Instagram,
-  Linkedin,
   ListFilter,
-  Loader2,
   Mail,
-  Pause,
-  Play,
+  MessageCircle,
   Search,
   Send,
-  Sparkles,
   X,
-  Youtube,
+  PenLine,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { ScoreBadge } from "@/components/score-badge";
-import { useToast } from "@/components/providers";
-import { useLeadsStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
 
 // ---------------------------------------------------------------------------
-// Guided walkthrough: "End-to-End Client Acquisition System"
-//
-// Four steps (Find → Review → Reach out → Track) with clickable keyboard-
-// accessible tabs, a live interactive local-data preview per step, footer
-// navigation, session persistence, and a "Take the tour" auto-advance mode.
-//
-// All demo interactions run on local sample data only.
-// Nothing is sent and nothing is saved (except the existing, explicit
-// "Load sample workspace data" action, which seeds your own workspace).
+// Four-step walkthrough with interactive previews using local sample data.
 // ---------------------------------------------------------------------------
-
-const TOUR_DISMISSED_KEY = "nicheleads:acquisition-tour-dismissed";
-const TOUR_STEP_KEY = "nicheleads:acquisition-tour-step";
-const AUTO_ADVANCE_MS = 5500;
 
 type StepId = "find" | "review" | "reach-out" | "track";
 
@@ -68,11 +44,11 @@ const STEPS: Step[] = [
   {
     id: "find",
     label: "Find",
-    title: "Find qualified prospects",
+    title: "Find qualified leads",
     bullets: [
-      "Search niche, location and company type across web + social sources.",
-      "Only keep leads with a verifiable contact and source link.",
-      "Every lead gets a 0–100 score and a “why it matched” reason.",
+      "Search by niche, location, and company type.",
+      "Check contact details and source links before reaching out.",
+      "Compare fit scores and matching signals.",
     ],
     icon: Search,
     primary: { href: "/search", label: "Open Lead Search" },
@@ -80,11 +56,11 @@ const STEPS: Step[] = [
   {
     id: "review",
     label: "Review",
-    title: "Review and qualify in your CRM",
+    title: "Review and qualify",
     bullets: [
-      "Approve discovered leads before they enter your CRM.",
-      "Move prospects across New → Contacted → Replied → Meeting Booked → Won.",
-      "Notes, tags, follow-ups and full activity history per lead.",
+      "Approve leads before adding them to your pipeline.",
+      "Move prospects from new to won as conversations progress.",
+      "Keep notes and follow-ups with each lead.",
     ],
     icon: Columns3,
     primary: { href: "/leads", label: "Open Leads CRM" },
@@ -93,11 +69,11 @@ const STEPS: Step[] = [
   {
     id: "reach-out",
     label: "Reach out",
-    title: "Reach out with campaigns",
+    title: "Write a personal message",
     bullets: [
-      "Personalized templates with {{first_name}} and {{company}} merge fields.",
-      "Day 0 → Day 3 → Day 7 sequence, auto-stops when a lead replies.",
-      "Your own SMTP, daily caps, unsubscribe + suppression built in.",
+      "Choose a lead and tailor a message to their business.",
+      "Preview how first-name and company fields appear.",
+      "See a sample follow-up schedule.",
     ],
     icon: Mail,
     primary: { href: "/campaigns", label: "Open Campaigns" },
@@ -105,29 +81,16 @@ const STEPS: Step[] = [
   {
     id: "track",
     label: "Track",
-    title: "Track results, automate growth",
+    title: "Track your results",
     bullets: [
-      "Live metrics: leads found, emails sent, opens, replies.",
-      "Score distribution shows pipeline quality at a glance.",
-      "Autopilot re-runs searches daily or weekly to refill your funnel.",
+      "Review leads found, emails sent, opens, and replies.",
+      "Compare lead scores to understand pipeline quality.",
+      "Use the metrics to decide what to improve next.",
     ],
     icon: BarChart3,
     primary: { href: "/analytics", label: "Open Analytics" },
     secondary: { href: "/autopilot", label: "Open Autopilot" },
   },
-];
-
-const PLATFORM_CHIPS: Array<{
-  label: string;
-  icon: React.ComponentType<{ className?: string; strokeWidth?: number }>;
-}> = [
-  { label: "Exa AI", icon: Bot },
-  { label: "LinkedIn", icon: Linkedin },
-  { label: "YouTube", icon: Youtube },
-  { label: "Instagram", icon: Instagram },
-  { label: "Facebook", icon: Facebook },
-  { label: "Reddit", icon: Globe },
-  { label: "Tavily Web", icon: Globe },
 ];
 
 // ---------------------------------------------------------------------------
@@ -138,9 +101,10 @@ type SampleLead = {
   id: string;
   name: string;
   companyType: string;
+  companyTypeKey: string;
   location: string;
+  niche: string;
   score: number;
-  whyMatched: string[];
   verifiedEmail: boolean;
 };
 
@@ -149,52 +113,76 @@ const FIND_RESULTS: SampleLead[] = [
     id: "lead-1",
     name: "Sarah Chen",
     companyType: "Local brand",
+    companyTypeKey: "local_brand",
     location: "Austin, US",
+    niche: "fitness coaching",
     score: 92,
-    whyMatched: ["niche match", "location match", "verified email"],
     verifiedEmail: true,
   },
   {
     id: "lead-2",
     name: "Marco Rossi",
     companyType: "Creator",
-    location: "Milan, IT",
+    companyTypeKey: "creator",
+    location: "Boston, US",
+    niche: "fitness coaching",
     score: 85,
-    whyMatched: ["niche match", "verified email"],
     verifiedEmail: true,
   },
   {
     id: "lead-3",
     name: "Bright Studio",
     companyType: "Agency",
+    companyTypeKey: "agency",
     location: "London, UK",
+    niche: "video production",
     score: 78,
-    whyMatched: ["niche match", "location match"],
     verifiedEmail: false,
   },
   {
     id: "lead-4",
     name: "Jade Patel",
     companyType: "Coach",
-    location: "Toronto, CA",
+    companyTypeKey: "coach",
+    location: "San Diego, US",
+    niche: "fitness coaching",
     score: 71,
-    whyMatched: ["niche match", "hiring signal"],
     verifiedEmail: true,
   },
   {
     id: "lead-5",
     name: "Northwind Fitness",
     companyType: "Local brand",
+    companyTypeKey: "local_brand",
     location: "Denver, US",
+    niche: "fitness coaching",
     score: 64,
-    whyMatched: ["location match", "hiring signal"],
     verifiedEmail: false,
+  },
+  {
+    id: "lead-6",
+    name: "Marcus Lee",
+    companyType: "YouTube creator",
+    companyTypeKey: "youtuber",
+    location: "Seattle, US",
+    niche: "fitness coaching",
+    score: 88,
+    verifiedEmail: false,
+  },
+  {
+    id: "lead-7",
+    name: "Atlas Video",
+    companyType: "Agency",
+    companyTypeKey: "agency",
+    location: "Austin, US",
+    niche: "fitness coaching",
+    score: 84,
+    verifiedEmail: true,
   },
 ];
 
 const RESULT_FILTERS = [
   { id: "all", label: "All results" },
-  { id: "niche", label: "Niche match" },
   { id: "verified", label: "Verified email only" },
 ] as const;
 
@@ -229,7 +217,10 @@ const KANBAN_SEED: KanbanCard[] = [
 // Step 3 — reach out. Local sample data only; nothing is sent or saved.
 // ---------------------------------------------------------------------------
 
-const TEMPLATE_VARIABLES = ["{{first_name}}", "{{company}}"];
+const TEMPLATE_VARIABLES = [
+  { label: "First name", value: "{{first_name}}" },
+  { label: "Company", value: "{{company}}" },
+];
 
 type Channel = "email" | "whatsapp" | "instagram";
 
@@ -237,32 +228,27 @@ const CHANNELS: Array<{
   id: Channel;
   label: string;
   icon: React.ComponentType<{ className?: string; strokeWidth?: number }>;
-  hint: string;
 }> = [
-  { id: "email", label: "Email", icon: Mail, hint: "Sent automatically through your SMTP" },
-  { id: "whatsapp", label: "WhatsApp", icon: MessageCircle, hint: "Ready to send. Copy or open the chat" },
-  { id: "instagram", label: "Instagram", icon: Instagram, hint: "Ready to send. Copy or open the chat" },
+  { id: "email", label: "Email", icon: Mail },
+  { id: "whatsapp", label: "WhatsApp", icon: MessageCircle },
+  { id: "instagram", label: "Instagram", icon: Instagram },
 ];
 
-type SampleLead = {
+type OutreachLead = {
   id: string;
   firstName: string;
   company: string;
   niche: string;
   email: string;
-  phone: string;
-  instagram: string;
 };
 
-const SAMPLE_LEADS: SampleLead[] = [
+const SAMPLE_LEADS: OutreachLead[] = [
   {
     id: "sarah",
     firstName: "Sarah",
     company: "Bright Studio",
     niche: "interior design",
     email: "sarah@brightstudio.example",
-    phone: "15555550123",
-    instagram: "brightstudio",
   },
   {
     id: "marco",
@@ -270,8 +256,6 @@ const SAMPLE_LEADS: SampleLead[] = [
     company: "Northwind Fitness",
     niche: "fitness coaching",
     email: "marco@northwindfitness.example",
-    phone: "15555550187",
-    instagram: "northwindfitness",
   },
   {
     id: "jade",
@@ -279,8 +263,6 @@ const SAMPLE_LEADS: SampleLead[] = [
     company: "Atlas Realty",
     niche: "real estate",
     email: "jade@atlasrealty.example",
-    phone: "15555550154",
-    instagram: "atlasrealty",
   },
 ];
 
@@ -296,11 +278,11 @@ I noticed {{company}} is growing its content. We help teams like yours ship poli
 Open to a quick 10-minute chat this week?
 
 Best`;
-const WA_DEFAULT = `Hey {{first_name}}! Saw {{company}}'s latest work — love it. Got a quick idea to help you get more clients. Open to a 5-min chat?`;
-const IG_DEFAULT = `Hey {{first_name}} 👋 big fan of {{company}}. We help teams like yours ship polished videos faster. Open to a quick chat?`;
+const WA_DEFAULT = `Hi {{first_name}}, I saw {{company}}'s latest work and had an idea to help you reach more clients. Open to a quick chat?`;
+const IG_DEFAULT = `Hi {{first_name}}, I like what {{company}} is doing. We help teams publish polished videos faster. Open to a quick chat?`;
 
-// Canned AI-writer variations per channel (no real API call; demo only).
-const AI_POOLS: Record<Channel, string[]> = {
+// Sample message suggestions; no external service is called.
+const MESSAGE_SUGGESTIONS: Record<Channel, string[]> = {
   email: [
     `Hi {{first_name}},
 
@@ -318,19 +300,19 @@ Open to a quick call?
 Best`,
     `Hi {{first_name}},
 
-Quick question — is {{company}} happy with your current video turnaround? We help {{niche}} brands publish faster without adding headcount.
+Quick question: is {{company}} happy with its current video turnaround? We help {{niche}} brands publish faster without adding headcount.
 
 Best`,
   ],
   whatsapp: [
-    `Hey {{first_name}}, quick one — {{company}}'s {{niche}} content is great. We help teams like yours ship faster. Got 5 mins?`,
+    `Hi {{first_name}}, {{company}}'s {{niche}} content stood out to me. We help teams publish faster. Open to a quick chat?`,
     `Hi {{first_name}}! Noticed {{company}} in {{niche}}. We can help you post more without extra work. Open to a chat?`,
-    `Hey {{first_name}}, would {{company}} be open to faster video turnaround in {{niche}}? Happy to show a sample.`,
+    `Hi {{first_name}}, would {{company}} be open to faster video turnaround in {{niche}}? I can share a sample.`,
   ],
   instagram: [
-    `Hey {{first_name}} 👋 love what {{company}} is doing in {{niche}}. We help teams ship polished videos faster. Open to a quick chat?`,
+    `Hi {{first_name}}, I like what {{company}} is doing in {{niche}}. We help teams publish polished videos faster. Open to a quick chat?`,
     `Hi {{first_name}}! Big fan of {{company}}. We can help {{niche}} brands post more, faster. Want a sample?`,
-    `Hey {{first_name}}, quick idea for {{company}} 🎬 we help {{niche}} creators save hours on editing. Interested?`,
+    `Hi {{first_name}}, I have an idea to help {{company}} save time editing {{niche}} videos. Interested?`,
   ],
 };
 
@@ -339,17 +321,17 @@ const SEQUENCE: Record<Channel, [string, string, string]> = {
   email: [
     `Hi {{first_name}}, quick idea for {{company}}… (first message)`,
     `Hi {{first_name}}, just bumping this in case it slipped past your inbox.`,
-    `Hi {{first_name}}, closing the loop — happy to share a sample tailored for {{company}}.`,
+    `Hi {{first_name}}, happy to share a sample tailored for {{company}} if useful.`,
   ],
   whatsapp: [
     `Hey {{first_name}}, quick idea for {{company}}… (first message)`,
     `Hey {{first_name}}, just checking in on my last note!`,
-    `Hey {{first_name}}, last one from me — happy to help whenever you're ready.`,
+    `Hi {{first_name}}, this is my last note. Reach out if you need help.`,
   ],
   instagram: [
     `Hey {{first_name}}, quick idea for {{company}}… (first message)`,
     `Hey {{first_name}}, just bumping this in case you missed it!`,
-    `Hey {{first_name}}, last note — happy to help {{company}} whenever.`,
+    `Hi {{first_name}}, this is my last note. Reach out if you need help with {{company}}.`,
   ],
 };
 
@@ -359,34 +341,6 @@ const SEQUENCE_STEPS = [
   { day: "Day 7", label: "Final follow-up", icon: Clock },
 ] as const;
 
-const DAILY_CAP = 50;
-
-// Mini activity list demo statuses.
-const DEMO_ACTIVITY = [
-  { id: "a1", name: "Bright Studio", detail: "First message", status: "Sent" },
-  { id: "a2", name: "Northwind Fitness", detail: "Queued for Day 0", status: "Queued" },
-  { id: "a3", name: "Atlas Realty", detail: "Replied to Day 0", status: "Replied" },
-] as const;
-
-const DEMO_STATUS_STYLES: Record<string, string> = {
-  Queued: "border-gray-200 bg-gray-50 text-gray-600 dark:border-neutral-800 dark:bg-neutral-950 dark:text-gray-300",
-  Sent: "border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-900/60 dark:bg-blue-950/30 dark:text-blue-300",
-  Replied: "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900/60 dark:bg-emerald-950/30 dark:text-emerald-300",
-};
-
-const SEND_CHECKLIST = [
-  "Email sent via your SMTP",
-  "WhatsApp message ready",
-  "Instagram message ready",
-] as const;
-
-// Sent automatically through your SMTP. / Ready to send. Copy or open the chat.
-const CHANNEL_SENDING_NOTE: Record<Channel, string> = {
-  email: "Sent automatically through your SMTP",
-  whatsapp: "Ready to send. Copy or open the chat",
-  instagram: "Ready to send. Copy or open the chat",
-};
-
 const TRACK_METRICS = [
   { key: "leads", label: "Leads found", value: 1284 },
   { key: "sent", label: "Emails sent", value: 942 },
@@ -395,57 +349,20 @@ const TRACK_METRICS = [
 ] as const;
 
 const SCORE_BUCKETS = [
-  { label: "0–39", count: 96 },
-  { label: "40–59", count: 184 },
-  { label: "60–79", count: 312 },
-  { label: "80–100", count: 452 },
+  { label: "0–39", count: 172 },
+  { label: "40–59", count: 368 },
+  { label: "60–79", count: 491 },
+  { label: "80–100", count: 253 },
 ] as const;
 
-// ---------------------------------------------------------------------------
-// Small utilities
-// ---------------------------------------------------------------------------
-
-function usePrefersReducedMotion(): boolean {
-  const [reduced, setReduced] = React.useState(false);
-  React.useEffect(() => {
-    if (typeof window === "undefined" || !window.matchMedia) return;
-    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const update = () => setReduced(mq.matches);
-    update();
-    mq.addEventListener("change", update);
-    return () => mq.removeEventListener("change", update);
-  }, []);
-  return reduced;
-}
-
-function AnimatedCounter({ value, duration = 1100 }: { value: number; duration?: number }) {
-  const reduced = usePrefersReducedMotion();
-  const [display, setDisplay] = React.useState(reduced ? value : 0);
-
-  React.useEffect(() => {
-    if (reduced) {
-      setDisplay(value);
-      return;
-    }
-    let raf = 0;
-    const start = performance.now();
-    const tick = (now: number) => {
-      const t = Math.min(1, (now - start) / duration);
-      const eased = 1 - Math.pow(1 - t, 3);
-      setDisplay(Math.round(value * eased));
-      if (t < 1) raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [value, duration, reduced]);
-
-  return <span className="tabular-nums">{display.toLocaleString()}</span>;
-}
-
-function renderTemplate(template: string, recipient: { firstName: string; company: string }): string {
+function renderTemplate(
+  template: string,
+  recipient: { firstName: string; company: string; niche?: string }
+): string {
   return template
     .replace(/\{\{\s*first_name\s*\}\}/gi, recipient.firstName)
-    .replace(/\{\{\s*company\s*\}\}/gi, recipient.company);
+    .replace(/\{\{\s*company\s*\}\}/gi, recipient.company)
+    .replace(/\{\{\s*niche\s*\}\}/gi, recipient.niche ?? "your industry");
 }
 
 // ---------------------------------------------------------------------------
@@ -456,25 +373,25 @@ function FindPreview() {
   const [niche, setNiche] = React.useState("fitness coaching");
   const [location, setLocation] = React.useState("United States");
   const [companyType, setCompanyType] = React.useState("all");
-  const [phase, setPhase] = React.useState<"idle" | "loading" | "done">("idle");
   const [filter, setFilter] = React.useState<ResultFilter>("all");
-  const timerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  React.useEffect(() => () => { if (timerRef.current) clearTimeout(timerRef.current); }, []);
-
-  const runDemoSearch = () => {
-    setPhase("loading");
-    setFilter("all");
-    if (timerRef.current) clearTimeout(timerRef.current);
-    timerRef.current = setTimeout(() => setPhase("done"), 700);
-  };
 
   const results = React.useMemo(() => {
-    let list = FIND_RESULTS;
-    if (filter === "niche") list = list.filter((l) => l.whyMatched.includes("niche match"));
-    if (filter === "verified") list = list.filter((l) => l.verifiedEmail);
-    return list;
-  }, [filter]);
+    const nicheQuery = niche.trim().toLowerCase();
+    const locationQuery = location.trim().toLowerCase();
+    const usLocationAliases = new Set(["united states", "united states of america", "usa"]);
+    return FIND_RESULTS.filter((lead) => {
+      const locationMatches =
+        !locationQuery ||
+        lead.location.toLowerCase().includes(locationQuery) ||
+        (usLocationAliases.has(locationQuery) && lead.location.endsWith(", US"));
+      return (
+        (!nicheQuery || lead.niche.toLowerCase().includes(nicheQuery)) &&
+        locationMatches &&
+        (companyType === "all" || lead.companyTypeKey === companyType) &&
+        (filter !== "verified" || lead.verifiedEmail)
+      );
+    }).sort((a, b) => b.score - a.score);
+  }, [companyType, filter, location, niche]);
 
   return (
     <div className="space-y-4">
@@ -484,8 +401,8 @@ function FindPreview() {
           <Input
             value={niche}
             onChange={(e) => setNiche(e.target.value)}
-            placeholder="e.g. fitness coaching"
             aria-label="Niche"
+            className="min-h-[44px]"
           />
         </label>
         <label className="block space-y-1.5">
@@ -493,13 +410,18 @@ function FindPreview() {
           <Input
             value={location}
             onChange={(e) => setLocation(e.target.value)}
-            placeholder="e.g. United States"
             aria-label="Location"
+            className="min-h-[44px]"
           />
         </label>
         <label className="block space-y-1.5">
           <span className="text-xs font-medium text-gray-600 dark:text-gray-300">Company type</span>
-          <Select value={companyType} onChange={(e) => setCompanyType(e.target.value)} aria-label="Company type">
+          <Select
+            value={companyType}
+            onChange={(e) => setCompanyType(e.target.value)}
+            aria-label="Company type"
+            className="min-h-[44px]"
+          >
             <option value="all">Any type</option>
             <option value="local_brand">Local brand</option>
             <option value="creator">Creator</option>
@@ -510,107 +432,63 @@ function FindPreview() {
         </label>
       </div>
 
-      <Button
-        type="button"
-        size="sm"
-        onClick={runDemoSearch}
-        disabled={phase === "loading"}
-        aria-busy={phase === "loading"}
-      >
-        {phase === "loading" ? (
-          <>
-            <Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={1.5} />
-            Searching…
-          </>
-        ) : (
-          <>
-            <Search className="h-3.5 w-3.5" strokeWidth={1.5} />
-            Run demo search
-          </>
-        )}
-      </Button>
-
-      <div aria-live="polite" className="sr-only">
-        {phase === "loading" ? "Demo search running" : phase === "done" ? `${results.length} sample leads found` : ""}
-      </div>
-
-      {phase === "idle" && (
-        <div className="flex min-h-[168px] items-center justify-center rounded-lg border border-dashed border-gray-200 text-sm text-gray-400 dark:border-neutral-800 dark:text-neutral-500">
-          Press “Run demo search” to see sample leads. Nothing real is queried.
-        </div>
-      )}
-
-      {phase === "loading" && (
-        <div className="min-h-[168px] space-y-2" aria-hidden="true">
-          {Array.from({ length: 4 }).map((_, i) => (
-            <div key={i} className="h-11 animate-pulse rounded-lg bg-gray-100 dark:bg-neutral-800" />
-          ))}
-        </div>
-      )}
-
-      {phase === "done" && (
-        <div className="min-h-[168px] space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-sm font-medium text-gray-900 dark:text-gray-100">
+      <div className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-sm font-medium text-gray-900 dark:text-gray-100">
+            <span aria-live="polite" className="text-indigo-600 dark:text-indigo-400">
               {results.length} sample {results.length === 1 ? "lead" : "leads"}
-              <span className="ml-1.5 text-xs font-normal text-gray-400 dark:text-neutral-500">
-                (demo data for “{niche || "any niche"}”{location ? ` in ${location}` : ""})
-              </span>
-            </p>
-            <label className="flex items-center gap-2 text-xs font-medium text-gray-600 dark:text-gray-300">
-              <ListFilter className="h-3.5 w-3.5 text-gray-400" strokeWidth={1.5} />
-              <span className="sr-only">Filter results</span>
-              <Select
-                value={filter}
-                onChange={(e) => setFilter(e.target.value as ResultFilter)}
-                className="h-8 w-[150px]"
-                aria-label="Filter results"
-              >
-                {RESULT_FILTERS.map((f) => (
-                  <option key={f.id} value={f.id}>{f.label}</option>
-                ))}
-              </Select>
-            </label>
-          </div>
-
-          <ul className="space-y-2">
-            {results.map((lead) => (
-              <li
-                key={lead.id}
-                className="rounded-lg border border-gray-200 bg-white px-3 py-2.5 dark:border-neutral-800 dark:bg-neutral-900"
-              >
-                <div className="flex items-center justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold text-gray-900 dark:text-gray-100">{lead.name}</p>
-                    <p className="truncate text-xs text-gray-500 dark:text-gray-400">
-                      {lead.companyType} · {lead.location}
-                    </p>
-                  </div>
-                  <span aria-label={`Score ${lead.score} of 100`}>
-                    <ScoreBadge score={lead.score} />
-                  </span>
-                </div>
-                <div className="mt-2 flex flex-wrap gap-1.5">
-                  {lead.whyMatched.map((reason) => (
-                    <span
-                      key={reason}
-                      className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700 dark:bg-emerald-950/30 dark:text-emerald-300"
-                    >
-                      <Check className="h-3 w-3" strokeWidth={2} />
-                      {reason}
-                    </span>
-                  ))}
-                </div>
-              </li>
-            ))}
-            {results.length === 0 && (
-              <li className="rounded-lg border border-dashed border-gray-200 px-3 py-6 text-center text-sm text-gray-400 dark:border-neutral-800 dark:text-neutral-500">
-                No sample leads match this filter. Clear it to see everything.
-              </li>
-            )}
-          </ul>
+            </span>
+            <span className="ml-1.5 text-xs font-normal text-gray-400 dark:text-neutral-500">
+              for {niche || "any niche"}{location ? ` in ${location}` : ""}
+            </span>
+          </p>
+          <label className="flex items-center gap-2 text-xs font-medium text-gray-600 dark:text-gray-300">
+            <ListFilter className="h-3.5 w-3.5 text-gray-400" strokeWidth={1.5} />
+            <span className="sr-only">Filter results</span>
+            <Select
+              value={filter}
+              onChange={(e) => setFilter(e.target.value as ResultFilter)}
+              className="min-h-[44px] w-[170px]"
+              aria-label="Filter results"
+            >
+              {RESULT_FILTERS.map((f) => (
+                <option key={f.id} value={f.id}>{f.label}</option>
+              ))}
+            </Select>
+          </label>
         </div>
-      )}
+
+        <ul className="space-y-2">
+          {results.map((lead) => (
+            <li
+              key={lead.id}
+              className="rounded-[10px] border border-gray-200 bg-white px-3 py-2.5 dark:border-neutral-800 dark:bg-neutral-900"
+            >
+              <div className="flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-semibold text-gray-900 dark:text-gray-100">{lead.name}</p>
+                  <p className="truncate text-xs text-gray-500 dark:text-gray-400">
+                    {lead.companyType} · {lead.location}
+                  </p>
+                </div>
+                <span aria-label={`Score ${lead.score} of 100`}>
+                  <ScoreBadge score={lead.score} />
+                </span>
+              </div>
+              <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
+                {niche.trim() ? `Niche match: ${lead.niche}` : null}
+                {niche.trim() && " · "}
+                {lead.verifiedEmail ? "Verified email" : "Email not verified"}
+              </p>
+            </li>
+          ))}
+          {results.length === 0 && (
+            <li className="rounded-[10px] border border-dashed border-gray-200 px-3 py-6 text-center text-sm text-gray-400 dark:border-neutral-800 dark:text-neutral-500">
+              No sample leads match. Adjust your search filters.
+            </li>
+          )}
+        </ul>
+      </div>
     </div>
   );
 }
@@ -651,215 +529,363 @@ function KanbanPreview() {
 
   return (
     <div className="space-y-2">
-      <p className="text-xs text-gray-500 dark:text-gray-400" id="kanban-help">
-        Drag a card between columns, or focus it and press <kbd className="rounded border border-gray-200 px-1 dark:border-neutral-700">Enter</kbd> /
-        click to move it forward. Sample data only.
-      </p>
       <div
-        className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-2 sm:grid sm:grid-cols-5 sm:overflow-visible"
+        className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-5"
         role="group"
         aria-label="CRM pipeline demo"
         aria-describedby="kanban-help"
       >
-        {KANBAN_COLUMNS.map((column, columnIndex) => {
-          const columnCards = cards.filter((c) => c.column === columnIndex);
+    
+      </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Step 3 preview — message editor, follow-up schedule, and local preview.
+// ---------------------------------------------------------------------------
+
+function DemoCard({
+  title,
+  icon: Icon,
+  action,
+  children,
+  className,
+  ariaLabel,
+}: {
+  title: string;
+  icon: React.ComponentType<{ className?: string; strokeWidth?: number }>;
+  action?: React.ReactNode;
+  children: React.ReactNode;
+  className?: string;
+  ariaLabel?: string;
+}) {
+  return (
+    <section
+      aria-label={ariaLabel ?? title}
+      className={cn(
+        "rounded-[10px] border border-gray-200 bg-white p-4 dark:border-neutral-800 dark:bg-neutral-900",
+        className
+      )}
+    >
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-2">
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-gray-50 text-gray-500 dark:bg-neutral-950 dark:text-gray-400">
+            <Icon className="h-4 w-4" strokeWidth={1.5} />
+          </span>
+          <h4 className="truncate text-sm font-semibold text-gray-900 dark:text-gray-100">{title}</h4>
+        </div>
+        {action}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+function ReachOutPreview() {
+  const [channel, setChannel] = React.useState<Channel>("email");
+  const [leadId, setLeadId] = React.useState(SAMPLE_LEADS[0].id);
+  const lead = SAMPLE_LEADS.find((l) => l.id === leadId) ?? SAMPLE_LEADS[0];
+
+  const [emailSubject, setEmailSubject] = React.useState(EMAIL_SUBJECT_DEFAULT);
+  const [emailBody, setEmailBody] = React.useState(EMAIL_BODY_DEFAULT);
+  const [waBody, setWaBody] = React.useState(WA_DEFAULT);
+  const [igBody, setIgBody] = React.useState(IG_DEFAULT);
+
+  const [tone, setTone] = React.useState<Tone>("Friendly");
+  const [variation, setVariation] = React.useState(0);
+  const channelTabRefs = React.useRef<Array<HTMLButtonElement | null>>([]);
+
+  // ---- raw + rendered message values ----
+  const renderedSubject = renderTemplate(emailSubject, lead);
+  const renderedEmail = renderTemplate(emailBody, lead);
+  const renderedWa = renderTemplate(waBody, lead);
+  const renderedIg = renderTemplate(igBody, lead);
+
+  // ---- merge fields ----
+  const insertVariable = (setter: React.Dispatch<React.SetStateAction<string>>, variable: string) => {
+    setter((prev) => (prev.length && !/\s$/.test(prev) ? `${prev} ${variable}` : `${prev}${variable}`));
+  };
+
+  // ---- Local message suggestions ----
+  const suggestions = MESSAGE_SUGGESTIONS[channel];
+  const applySuggestion = (index: number) => {
+    const tpl = suggestions[(index + TONES.indexOf(tone)) % suggestions.length];
+    if (channel === "email") setEmailBody(tpl);
+    else if (channel === "whatsapp") setWaBody(tpl);
+    else setIgBody(tpl);
+    setVariation(index);
+  };
+
+  // ---- sequence rendering for current channel ----
+  const sequenceMessages = SEQUENCE[channel].map((tpl) => renderTemplate(tpl, lead));
+
+  // ---- keyboard for channel tabs ----
+  const onChannelKeyDown = (event: React.KeyboardEvent, index: number) => {
+    let next: number | null = null;
+    if (event.key === "ArrowRight" || event.key === "ArrowDown") next = (index + 1) % CHANNELS.length;
+    else if (event.key === "ArrowLeft" || event.key === "ArrowUp") next = (index - 1 + CHANNELS.length) % CHANNELS.length;
+    else if (event.key === "Home") next = 0;
+    else if (event.key === "End") next = CHANNELS.length - 1;
+    else return;
+    event.preventDefault();
+    const nextChannel = CHANNELS[next].id;
+    setChannel(nextChannel);
+    requestAnimationFrame(() => channelTabRefs.current[next]?.focus());
+  };
+
+  const activeChannel = CHANNELS.find((c) => c.id === channel) ?? CHANNELS[0];
+
+  return (
+    <div className="min-w-0 space-y-4">
+      {/* Sample lead chip + dropdown of 3 sample leads */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <label className="inline-flex min-h-[44px] max-w-full items-center gap-2 rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-sm transition-colors duration-200 hover:bg-gray-50 focus-within:ring-2 focus-within:ring-indigo-600 focus-within:ring-offset-1 dark:border-neutral-800 dark:bg-neutral-900 dark:hover:bg-neutral-800">
+          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-gray-100 text-[11px] font-semibold text-gray-700 dark:bg-neutral-800 dark:text-gray-200" aria-hidden="true">
+            {lead.firstName.charAt(0)}
+          </span>
+          <span className="sr-only">Sample lead</span>
+          <select
+            value={leadId}
+            onChange={(e) => setLeadId(e.target.value)}
+            className="min-w-0 max-w-[200px] cursor-pointer truncate bg-transparent text-sm font-medium text-gray-900 focus-visible:outline-none dark:text-gray-100"
+            aria-label="Sample lead"
+          >
+            {SAMPLE_LEADS.map((l) => (
+              <option key={l.id} value={l.id} className="text-gray-900">
+                {l.firstName} at {l.company}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+
+      {/* Channel switcher */}
+      <div
+        role="tablist"
+        aria-label="Message channel"
+        className="grid grid-cols-3 gap-1 rounded-lg border border-gray-200 bg-gray-50 p-1 dark:border-neutral-800 dark:bg-neutral-950"
+      >
+        {CHANNELS.map((c, index) => {
+          const Icon = c.icon;
+          const active = channel === c.id;
           return (
-            <div
-              key={column}
+            <button
+              key={c.id}
+              ref={(el) => { channelTabRefs.current[index] = el; }}
+              type="button"
+              role="tab"
+              id={`channel-tab-${c.id}`}
+              aria-selected={active}
+              aria-controls={`channel-panel-${c.id}`}
+              tabIndex={active ? 0 : -1}
+              onClick={() => setChannel(c.id)}
+              onKeyDown={(e) => onChannelKeyDown(e, index)}
               className={cn(
-                "flex min-h-[168px] w-[180px] shrink-0 flex-col gap-2 rounded-lg border bg-gray-50/70 p-2 transition-colors duration-200 sm:w-auto dark:bg-neutral-950",
-                overColumn === columnIndex && draggingId
-                  ? "border-indigo-400 ring-2 ring-indigo-500/30"
-                  : "border-gray-200 dark:border-neutral-800",
-                "motion-reduce:transition-none"
+                "flex min-h-[44px] items-center justify-center gap-2 rounded-md px-2 py-2 text-sm font-medium transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-1 disabled:opacity-50 motion-reduce:transition-none",
+                active
+                  ? "bg-white text-indigo-700 dark:bg-neutral-900 dark:text-indigo-300"
+                  : "text-gray-600 hover:bg-white/70 hover:text-gray-900 dark:text-gray-400 dark:hover:bg-neutral-900 dark:hover:text-gray-100"
               )}
-              onDragOver={(e) => { e.preventDefault(); setOverColumn(columnIndex); }}
-              onDragLeave={() => setOverColumn((c) => (c === columnIndex ? null : c))}
-              onDrop={onDrop(columnIndex)}
             >
-              <p className="px-1 text-[11px] font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
-                {column}
-                <span className="ml-1 tabular-nums text-gray-400 dark:text-neutral-500">{columnCards.length}</span>
-              </p>
-              {columnCards.map((card) => (
-                <button
-                  key={card.id}
-                  type="button"
-                  draggable
-                  onDragStart={onDragStart(card.id)}
-                  onDragEnd={onDragEnd}
-                  onClick={() => {
-                    // Ignore the click that may follow a native drag.
-                    if (justDraggedRef.current) { justDraggedRef.current = false; return; }
-                    moveCard(card.id, (card.column + 1) % KANBAN_COLUMNS.length);
-                  }}
-                  aria-label={`${card.name}, ${KANBAN_COLUMNS[card.column]}. Move to ${KANBAN_COLUMNS[(card.column + 1) % KANBAN_COLUMNS.length]}`}
-                  className={cn(
-                    "cursor-grab rounded-lg border border-gray-200 bg-white p-2.5 text-left transition-all duration-200 hover:-translate-y-0.5 hover:border-indigo-300 hover:shadow-md active:cursor-grabbing focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-1 dark:border-neutral-800 dark:bg-neutral-900 dark:hover:border-indigo-800 motion-reduce:transition-none motion-reduce:hover:translate-y-0",
-                    draggingId === card.id && "opacity-50"
-                  )}
-                >
-                  <span className="flex items-center justify-between gap-2">
-                    <span className="truncate text-xs font-semibold text-gray-900 dark:text-gray-100">{card.name}</span>
-                    <ScoreBadge score={card.score} />
-                  </span>
-                  <span className="mt-1 block truncate text-[11px] text-gray-500 dark:text-gray-400">{card.companyType}</span>
-                </button>
-              ))}
-            </div>
+              <Icon className="h-4 w-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
+              <span className="truncate">{c.label}</span>
+            </button>
           );
         })}
       </div>
-    </div>
-  );
-}
 
-// ---------------------------------------------------------------------------
-// Step 3 preview — mini composer + live preview + follow-up timeline + test
-// ---------------------------------------------------------------------------
+      <div
+        key={channel}
+        id={`channel-panel-${channel}`}
+        role="tabpanel"
+        aria-labelledby={`channel-tab-${channel}`}
+        className="space-y-4"
+      >
 
-function ReachOutPreview() {
-  const [subject, setSubject] = React.useState("Quick idea for {{company}}");
-  const [template, setTemplate] = React.useState(DEFAULT_TEMPLATE);
-  const [testState, setTestState] = React.useState<"idle" | "sending" | "sent">("idle");
-  const timerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+        {/* ---- CARD 1: Message ---- */}
+        <DemoCard
+          title={channel === "email" ? "Email message" : channel === "whatsapp" ? "WhatsApp message" : "Instagram message"}
+          icon={activeChannel.icon}
+          action={
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="min-h-[44px]"
+              onClick={() => setTone((t) => TONES[(TONES.indexOf(t) + 1) % TONES.length])}
+              aria-label={`Tone: ${tone}. Change tone`}
+            >
+              {tone}
+            </Button>
+          }
+          ariaLabel="Message card"
+        >
+          {channel === "email" ? (
+            <div className="space-y-3">
+              <label className="block space-y-1.5">
+                <span className="text-xs font-medium text-gray-600 dark:text-gray-300">Subject</span>
+                <Input
+                  value={emailSubject}
+                  onChange={(e) => setEmailSubject(e.target.value)}
+                  aria-label="Email subject"
+                  className="min-h-[44px]"
+                />
+              </label>
+              <MergeFieldRow onInsert={(v) => insertVariable(setEmailBody, v)} />
+              <label className="block space-y-1.5">
+                <span className="text-xs font-medium text-gray-600 dark:text-gray-300">Body</span>
+                <textarea
+                  value={emailBody}
+                  onChange={(e) => setEmailBody(e.target.value)}
+                  rows={6}
+                  aria-label="Email body"
+                  className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm leading-relaxed text-gray-900 placeholder:text-gray-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-1 dark:border-neutral-800 dark:bg-neutral-900 dark:text-gray-100"
+                />
+              </label>
+              <div className="flex items-center justify-between text-[11px] text-gray-400 dark:text-neutral-500">
+                <span>{emailBody.length} chars</span>
+                <span>Merge fields supported</span>
+              </div>
 
-  React.useEffect(() => () => { if (timerRef.current) clearTimeout(timerRef.current); }, []);
+              {/* Rendered preview in the same card; grows to fit; no inner scroll */}
+              <div className="rounded-lg border border-gray-200 bg-gray-50/70 dark:border-neutral-800 dark:bg-neutral-950" aria-label="Rendered preview">
+                <div className="border-b border-gray-100 px-3 py-2 dark:border-neutral-800">
+                  <p className="truncate text-[11px] text-gray-500 dark:text-gray-400">To: {lead.email}</p>
+                  <p className="break-words text-sm font-semibold text-gray-900 dark:text-gray-100">{renderedSubject}</p>
+                </div>
+                <p className="whitespace-pre-wrap break-words px-3 py-2.5 text-sm leading-relaxed text-gray-700 dark:text-gray-300">{renderedEmail}</p>
+              </div>
+            </div>
+          ) : channel === "whatsapp" ? (
+            <div className="space-y-3">
+              <MergeFieldRow onInsert={(v) => insertVariable(setWaBody, v)} />
+              {/* Chat bubble style */}
+              <div className="rounded-lg bg-gray-50 p-3 dark:bg-neutral-950">
+                <textarea
+                  value={waBody}
+                  onChange={(e) => setWaBody(e.target.value)}
+                  rows={4}
+                  aria-label="WhatsApp message"
+                  className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm leading-relaxed text-gray-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 dark:border-neutral-800 dark:bg-neutral-900 dark:text-gray-100"
+                />
+                <div className="mt-1.5 flex items-center justify-between text-[11px] text-gray-400 dark:text-neutral-500">
+                  <span>{waBody.length} chars</span>
+                  <span>Casual tone</span>
+                </div>
+              </div>
+              <div className="flex justify-end" aria-label="Rendered preview">
+                <div className="max-w-[85%] whitespace-pre-wrap break-words rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm leading-relaxed text-gray-700 dark:border-neutral-800 dark:bg-neutral-900 dark:text-gray-300">
+                  {renderedWa}
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              <MergeFieldRow onInsert={(v) => insertVariable(setIgBody, v)} />
+              {/* DM style bubble */}
+              <div className="rounded-lg bg-gray-50 p-3 dark:bg-neutral-950">
+                <textarea
+                  value={igBody}
+                  onChange={(e) => setIgBody(e.target.value)}
+                  rows={4}
+                  aria-label="Instagram message"
+                  className="w-full rounded-2xl rounded-br-sm border border-gray-200 bg-white px-3 py-2 text-sm leading-relaxed text-gray-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 dark:border-neutral-800 dark:bg-neutral-900 dark:text-gray-100"
+                />
+                <div className="mt-1.5 flex items-center justify-between text-[11px] text-gray-400 dark:text-neutral-500">
+                  <span>{igBody.length} chars</span>
+                  <span>Sample profile</span>
+                </div>
+              </div>
+              <div className="flex justify-start" aria-label="Rendered preview">
+                <div className="max-w-[85%] whitespace-pre-wrap break-words rounded-2xl rounded-bl-sm bg-gray-200 px-3 py-2 text-sm leading-relaxed text-gray-900 dark:bg-neutral-800 dark:text-gray-100">
+                  {renderedIg}
+                </div>
+              </div>
+            </div>
+          )}
+        </DemoCard>
 
-  const renderedBody = renderTemplate(template, SAMPLE_RECIPIENT);
-  const renderedSubject = renderTemplate(subject, SAMPLE_RECIPIENT);
-
-  const insertVariable = (variable: string) => {
-    setTemplate((prev) => (prev.length && !/\s$/.test(prev) ? `${prev} ${variable}` : `${prev}${variable}`));
-  };
-
-  const sendTestEmail = () => {
-    setTestState("sending");
-    if (timerRef.current) clearTimeout(timerRef.current);
-    timerRef.current = setTimeout(() => setTestState("sent"), 600);
-  };
-
-  return (
-    <div className="space-y-4">
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        {/* Composer */}
-        <div className="space-y-3">
-          <label className="block space-y-1.5">
-            <span className="text-xs font-medium text-gray-600 dark:text-gray-300">Subject</span>
-            <Input value={subject} onChange={(e) => setSubject(e.target.value)} aria-label="Subject" />
-          </label>
-          <div className="space-y-1.5">
-            <span className="block text-xs font-medium text-gray-600 dark:text-gray-300">Body template</span>
-            <div className="flex flex-wrap gap-1.5">
-              {TEMPLATE_VARIABLES.map((variable) => (
+          <DemoCard title="Message suggestions" icon={PenLine} ariaLabel="Message suggestions">
+            <p className="mb-3 text-xs text-gray-500 dark:text-gray-400">
+              Choose a draft for {lead.firstName} at {lead.company}.
+            </p>
+            <div className="mt-3 flex flex-wrap gap-1.5" role="group" aria-label="Variations">
+              {[0, 1, 2].map((i) => (
                 <button
-                  key={variable}
+                  key={i}
                   type="button"
-                  onClick={() => insertVariable(variable)}
-                  className="rounded-md border border-gray-200 bg-gray-50 px-2 py-0.5 font-mono text-[11px] text-gray-600 transition-colors duration-200 hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 dark:border-neutral-800 dark:bg-neutral-950 dark:text-gray-300 dark:hover:border-indigo-800 dark:hover:bg-indigo-950/30 dark:hover:text-indigo-300"
+                  onClick={() => applySuggestion(i)}
+                  aria-pressed={variation === i}
+                  className={cn(
+                    "min-h-[44px] rounded-full border px-3 py-1.5 text-xs font-medium transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 dark:focus-visible:ring-offset-neutral-900",
+                    variation === i
+                      ? "border-indigo-600 bg-indigo-600 text-white dark:border-indigo-500 dark:bg-indigo-500"
+                      : "border-gray-200 bg-white text-gray-600 hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700 dark:border-neutral-800 dark:bg-neutral-950 dark:text-gray-300 dark:hover:border-indigo-800"
+                  )}
                 >
-                  + {variable}
+                  Draft {i + 1}
                 </button>
               ))}
             </div>
-            <textarea
-              value={template}
-              onChange={(e) => setTemplate(e.target.value)}
-              rows={7}
-              aria-label="Email body template"
-              className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900 placeholder:text-gray-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-50 dark:border-neutral-800 dark:bg-neutral-900 dark:text-gray-100"
-            />
-          </div>
-          <Button
-            type="button"
-            size="sm"
-            variant="secondary"
-            onClick={sendTestEmail}
-            disabled={testState === "sending"}
-            aria-busy={testState === "sending"}
-          >
-            {testState === "sending" ? (
-              <>
-                <Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={1.5} />
-                Sending…
-              </>
-            ) : testState === "sent" ? (
-              <>
-                <CircleCheck className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" strokeWidth={1.5} />
-                Test email sent (demo)
-              </>
-            ) : (
-              <>
-                <Send className="h-3.5 w-3.5" strokeWidth={1.5} />
-                Send test email
-              </>
-            )}
-          </Button>
-          <p aria-live="polite" className="sr-only">
-            {testState === "sent" ? "Test email sent. This is a local demo; no real email was delivered." : ""}
-          </p>
-          {testState === "sent" && (
-            <p className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/30 dark:text-emerald-300">
-              Success! Nothing was actually sent in this demo — no email leaves your browser.
+          </DemoCard>
+
+        <DemoCard title="Sequence" icon={Clock} ariaLabel="Sequence card">
+          <div className="mb-3 flex flex-wrap items-center gap-2">
+            <p className="text-xs text-gray-500 dark:text-gray-400">
+              Follow-ups stop when a lead replies.
             </p>
-          )}
-        </div>
-
-        {/* Live preview */}
-        <div className="space-y-1.5">
-          <span className="block text-xs font-medium text-gray-600 dark:text-gray-300">
-            Live preview · sample recipient {SAMPLE_RECIPIENT.firstName} at {SAMPLE_RECIPIENT.company}
-          </span>
-          <div className="rounded-lg border border-gray-200 bg-white dark:border-neutral-800 dark:bg-neutral-900">
-            <div className="border-b border-gray-100 px-3 py-2 dark:border-neutral-800">
-              <p className="truncate text-xs text-gray-500 dark:text-gray-400">
-                To: {SAMPLE_RECIPIENT.firstName.toLowerCase()}@example.com
-              </p>
-              <p className="truncate text-sm font-semibold text-gray-900 dark:text-gray-100">{renderedSubject}</p>
-            </div>
-            <pre className="max-h-[180px] overflow-auto whitespace-pre-wrap px-3 py-2 font-sans text-sm leading-relaxed text-gray-700 dark:text-gray-300">
-              {renderedBody}
-            </pre>
           </div>
-        </div>
-      </div>
 
-      {/* Follow-up timeline */}
-      <div className="rounded-lg border border-gray-200 bg-gray-50/70 p-3 dark:border-neutral-800 dark:bg-neutral-950">
-        <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
-          Sequence timeline
-        </p>
-        <ol className="flex flex-wrap items-center gap-2 sm:flex-nowrap" aria-label="Follow-up timeline">
-          {FOLLOW_UPS.map((step, index) => {
-            const Icon = step.icon;
-            return (
-              <React.Fragment key={step.day}>
-                <li className="flex min-w-0 flex-1 items-center gap-2 rounded-lg border border-gray-200 bg-white px-3 py-2 dark:border-neutral-800 dark:bg-neutral-900">
-                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-indigo-50 text-indigo-600 dark:bg-indigo-950/40 dark:text-indigo-300">
-                    <Icon className="h-3.5 w-3.5" strokeWidth={1.5} />
+          <ol className="space-y-3" aria-label={`${activeChannel.label} sequence timeline`}>
+            {SEQUENCE_STEPS.map((s, i) => {
+              const Icon = s.icon;
+              return (
+                <li key={s.day} className="flex items-start gap-3">
+                  <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-indigo-50 text-indigo-600 dark:bg-indigo-950/40 dark:text-indigo-300">
+                    <Icon className="h-4 w-4" strokeWidth={1.5} />
                   </span>
-                  <span className="min-w-0">
-                    <span className="block truncate text-xs font-semibold text-gray-900 dark:text-gray-100">{step.day}</span>
-                    <span className="block truncate text-[11px] text-gray-500 dark:text-gray-400">{step.label}</span>
-                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-baseline gap-2">
+                      <span className="text-xs font-semibold text-gray-900 dark:text-gray-100">{s.day}</span>
+                      <span className="text-[11px] text-gray-500 dark:text-gray-400">{s.label}</span>
+                    </div>
+                    <p className="mt-1 break-words rounded-lg border border-gray-200 bg-gray-50/70 px-3 py-2 text-xs leading-relaxed text-gray-700 dark:border-neutral-800 dark:bg-neutral-950 dark:text-gray-300">
+                      {sequenceMessages[i]}
+                    </p>
+                  </div>
                 </li>
-                {index < FOLLOW_UPS.length - 1 && (
-                  <ChevronRight className="h-4 w-4 shrink-0 text-gray-300 dark:text-neutral-600" aria-hidden="true" />
-                )}
-              </React.Fragment>
-            );
-          })}
-        </ol>
-        <p className="mt-2 text-[11px] text-gray-500 dark:text-gray-400">
-          Follow-ups skip anyone who replied; unsubscribed or bounced contacts are never re-contacted.
-        </p>
+              );
+            })}
+          </ol>
+
+        </DemoCard>
+
       </div>
     </div>
   );
 }
 
+function MergeFieldRow({ onInsert }: { onInsert: (variable: string) => void }) {
+  return (
+    <div className="flex flex-wrap items-center gap-1.5">
+      <span className="text-[11px] font-medium text-gray-500 dark:text-gray-400">Insert:</span>
+      {TEMPLATE_VARIABLES.map((variable) => (
+        <button
+          key={variable.value}
+          type="button"
+          onClick={() => onInsert(variable.value)}
+          className="rounded-md border border-gray-200 bg-gray-50 px-2 py-1 font-mono text-[11px] text-gray-600 transition-colors duration-200 hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 dark:border-neutral-800 dark:bg-neutral-950 dark:text-gray-300 dark:hover:border-indigo-800 dark:hover:bg-indigo-950/30 dark:hover:text-indigo-300"
+        >
+          + {variable.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 // ---------------------------------------------------------------------------
-// Step 4 preview — animated counters + score distribution
+// Step 4 preview — sample metrics + score distribution
 // ---------------------------------------------------------------------------
 
 function TrackPreview() {
@@ -873,8 +899,8 @@ function TrackPreview() {
         <div className="grid grid-cols-2 gap-2">
           {TRACK_METRICS.map((metric) => (
             <div key={metric.key} className="rounded-lg border border-gray-100 bg-gray-50/70 px-3 py-2.5 dark:border-neutral-800 dark:bg-neutral-950">
-              <p className="text-xl font-semibold text-gray-900 dark:text-gray-100">
-                <AnimatedCounter value={metric.value} />
+              <p className="text-xl font-semibold tabular-nums text-indigo-600 dark:text-indigo-400">
+                {metric.value.toLocaleString()}
               </p>
               <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">{metric.label}</p>
             </div>
@@ -893,7 +919,7 @@ function TrackPreview() {
               <span className="w-12 shrink-0 text-right text-[11px] tabular-nums text-gray-500 dark:text-gray-400">{bucket.label}</span>
               <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-gray-100 dark:bg-neutral-800">
                 <div
-                  className="h-full rounded-full bg-indigo-600 transition-[width] duration-500 ease-out motion-reduce:transition-none dark:bg-indigo-500"
+                  className="h-full rounded-full bg-gray-400 dark:bg-neutral-500"
                   style={{ width: `${Math.max(4, Math.round((bucket.count / maxBucket) * 100))}%` }}
                 />
               </div>
@@ -901,7 +927,7 @@ function TrackPreview() {
             </div>
           ))}
         </div>
-        <p className="mt-3 text-[11px] text-gray-400 dark:text-neutral-500">Higher score = better fit. Hot leads (80+) surface first.</p>
+        <p className="mt-3 text-[11px] text-gray-400 dark:text-neutral-500">Higher scores indicate a closer fit.</p>
       </div>
     </div>
   );
@@ -912,66 +938,20 @@ function TrackPreview() {
 // ---------------------------------------------------------------------------
 
 export function ClientAcquisitionTour({
-  hasLeads,
   openOverride,
   onCloseOverride,
 }: {
-  hasLeads: boolean;
   openOverride?: boolean;
   onCloseOverride?: () => void;
 }) {
-  const queryClient = useQueryClient();
-  const { notify } = useToast();
-  const { workspaceId } = useLeadsStore();
-
-  const [dismissed, setDismissed] = React.useState(true);
+  const [dismissed, setDismissed] = React.useState(false);
   const [activeStep, setActiveStep] = React.useState(0);
-  const [autoPlay, setAutoPlay] = React.useState(false);
   const tabRefs = React.useRef<Array<HTMLButtonElement | null>>([]);
   const touchStartX = React.useRef<number | null>(null);
 
-  const stepSessionKey = `${TOUR_STEP_KEY}:${workspaceId}`;
-  const dismissedKey = `${TOUR_DISMISSED_KEY}:${workspaceId}`;
-
-  // Restore dismissed state (localStorage) + last step (sessionStorage).
-  React.useEffect(() => {
-    try {
-      setDismissed(localStorage.getItem(dismissedKey) === "true");
-    } catch {
-      setDismissed(false);
-    }
-    try {
-      const saved = Number(sessionStorage.getItem(stepSessionKey));
-      if (Number.isInteger(saved) && saved >= 0 && saved < STEPS.length) setActiveStep(saved);
-    } catch {}
-  }, [dismissedKey, stepSessionKey]);
-
-  // Remember last viewed step during the session.
-  React.useEffect(() => {
-    try { sessionStorage.setItem(stepSessionKey, String(activeStep)); } catch {}
-  }, [activeStep, stepSessionKey]);
-
-  const seedMutation = useMutation({
-    mutationFn: async () => {
-      const res = await fetch("/api/demo/seed", { method: "POST" });
-      const data = (await res.json().catch(() => ({}))) as { leadsInserted?: number; error?: string };
-      if (!res.ok) throw new Error(data.error || "Failed to load demo data");
-      return data;
-    },
-    onSuccess: (data) => {
-      queryClient.invalidateQueries();
-      notify(data.leadsInserted ? `Loaded ${data.leadsInserted} sample leads & campaign` : "Workspace already has leads");
-    },
-    onError: (err) => {
-      notify(err instanceof Error ? err.message : "Could not load demo data", "error");
-    },
-  });
-
   const handleDismiss = () => {
     setDismissed(true);
-    setAutoPlay(false);
     onCloseOverride?.();
-    try { localStorage.setItem(dismissedKey, "true"); } catch {}
   };
 
   const goToStep = React.useCallback((index: number, focusTab = false) => {
@@ -981,14 +961,6 @@ export function ClientAcquisitionTour({
       requestAnimationFrame(() => tabRefs.current[next]?.focus());
     }
   }, []);
-
-  // "Take the tour" auto-advance through the 4 steps.
-  React.useEffect(() => {
-    if (!autoPlay) return;
-    if (activeStep >= STEPS.length - 1) { setAutoPlay(false); return; }
-    const timer = setTimeout(() => goToStep(activeStep + 1), AUTO_ADVANCE_MS);
-    return () => clearTimeout(timer);
-  }, [autoPlay, activeStep, goToStep]);
 
   const visible = openOverride || !dismissed;
   if (!visible) return null;
@@ -1022,7 +994,6 @@ export function ClientAcquisitionTour({
         return;
     }
     event.preventDefault();
-    setAutoPlay(false);
     goToStep(next, true);
   };
 
@@ -1036,116 +1007,49 @@ export function ClientAcquisitionTour({
     const delta = endX - touchStartX.current;
     touchStartX.current = null;
     if (Math.abs(delta) < 56) return;
-    setAutoPlay(false);
     if (delta < 0) goToStep(activeStep + 1);
     else goToStep(activeStep - 1);
   };
 
   return (
     <section
-      aria-label="End-to-End Client Acquisition System walkthrough"
-      className="mx-auto w-full max-w-[1100px] rounded-[10px] border border-gray-200 bg-white shadow-sm dark:border-neutral-800 dark:bg-neutral-900"
+      aria-label="Lead generation walkthrough"
+      className="w-full rounded-[10px] border border-gray-200 bg-white shadow-sm dark:border-neutral-800 dark:bg-neutral-900"
     >
-      <style>{`
-        .nl-tour-panel { animation: nlTourIn 220ms ease-out both; }
-        @keyframes nlTourIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
-        @media (prefers-reduced-motion: reduce) { .nl-tour-panel { animation: none; } }
-      `}</style>
-
       {/* ------------------------------ Header ------------------------------ */}
       <header className="flex flex-wrap items-start justify-between gap-4 px-5 pt-5 pb-4 sm:px-6">
-        <div className="min-w-0 space-y-2">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-indigo-50 px-2.5 py-0.5 text-[11px] font-semibold text-indigo-700 dark:bg-indigo-950/40 dark:text-indigo-300">
-            <Sparkles className="h-3 w-3" strokeWidth={1.5} />
-            Client Acquisition System
-          </span>
-          <h2 className="text-xl font-semibold tracking-tight text-gray-900 dark:text-gray-100">
-            Find, verify, reach out, and convert clients automatically
+        <div className="min-w-0 space-y-1">
+          <h2 className="text-2xl font-semibold tracking-tight text-gray-900 dark:text-gray-100">
+            Find leads. Build relationships.
           </h2>
-          <p className="max-w-2xl text-sm text-gray-500 dark:text-gray-400">
-            A 4-step tour of how NicheLeads works. Everything below is interactive — sample data only.
+          <p className="text-sm text-gray-500 dark:text-gray-400">
+            Explore each step with local sample data. Nothing is sent or saved.
           </p>
         </div>
 
-        <div className="flex shrink-0 items-center gap-2">
-          {!hasLeads && (
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={seedMutation.isPending}
-              onClick={() => seedMutation.mutate()}
-            >
-              {seedMutation.isPending && <Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={1.5} />}
-              Load sample workspace data
-            </Button>
-          )}
+        <div className="flex shrink-0 items-center">
           <button
             type="button"
             onClick={handleDismiss}
-            aria-label="Close system guide"
+            aria-label="Close walkthrough"
             title="Close"
-            className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-gray-400 transition-colors duration-200 hover:bg-gray-100 hover:text-gray-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 active:bg-gray-200 disabled:opacity-50 dark:hover:bg-neutral-800 dark:hover:text-gray-200 dark:active:bg-neutral-700"
+            className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-gray-400 transition-colors duration-200 hover:bg-gray-100 hover:text-gray-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 active:bg-gray-200 disabled:opacity-50 dark:hover:bg-neutral-800 dark:hover:text-gray-200 dark:active:bg-neutral-700"
           >
             <X className="h-4 w-4" strokeWidth={1.5} />
           </button>
         </div>
       </header>
 
-      {/* --------------------------- Horizontal stepper --------------------------- */}
+      {/* --------------------------- Walkthrough steps --------------------------- */}
       <div className="px-5 sm:px-6">
-        <div className="flex items-center justify-between gap-4 pb-1">
-          <p className="text-xs font-medium text-gray-500 dark:text-gray-400" aria-live="polite">
-            Step <span className="tabular-nums text-gray-900 dark:text-gray-100">{activeStep + 1}</span> of {STEPS.length}
-          </p>
-          <Button
-            type="button"
-            size="sm"
-            variant={autoPlay ? "default" : "outline"}
-            onClick={() => {
-              if (!autoPlay && isLast) goToStep(0);
-              setAutoPlay((v) => !v);
-            }}
-            aria-pressed={autoPlay}
-          >
-            {autoPlay ? (
-              <>
-                <Pause className="h-3.5 w-3.5" strokeWidth={1.5} />
-                Stop tour
-              </>
-            ) : (
-              <>
-                <Play className="h-3.5 w-3.5" strokeWidth={1.5} />
-                Take the tour
-              </>
-            )}
-          </Button>
-        </div>
-
-        {/* progress bar */}
-        <div
-          className="h-1 w-full overflow-hidden rounded-full bg-gray-100 dark:bg-neutral-800"
-          role="progressbar"
-          aria-valuemin={1}
-          aria-valuemax={STEPS.length}
-          aria-valuenow={activeStep + 1}
-          aria-label="Tour progress"
-        >
-          <div
-            className="h-full rounded-full bg-indigo-600 transition-[width] duration-200 ease-out motion-reduce:transition-none dark:bg-indigo-500"
-            style={{ width: `${((activeStep + 1) / STEPS.length) * 100}%` }}
-          />
-        </div>
-
         <div
           role="tablist"
           aria-label="Walkthrough steps"
           aria-orientation="horizontal"
-          className="mt-4 flex gap-2 overflow-x-auto pb-2 sm:grid sm:grid-cols-4 sm:overflow-visible"
+          className="grid grid-cols-4 gap-2"
         >
           {STEPS.map((s, index) => {
-            const Icon = s.icon;
             const active = index === activeStep;
-            const completed = index < activeStep;
             return (
               <button
                 key={s.id}
@@ -1156,37 +1060,27 @@ export function ClientAcquisitionTour({
                 aria-selected={active}
                 aria-controls={`tour-panel-${s.id}`}
                 tabIndex={active ? 0 : -1}
-                onClick={() => { setAutoPlay(false); goToStep(index); }}
+                onClick={() => goToStep(index)}
                 onKeyDown={(e) => onTabKeyDown(e, index)}
                 className={cn(
-                  "group flex min-w-[140px] flex-1 items-center gap-3 rounded-lg border px-3 py-2.5 text-left transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-1 active:scale-[0.98] disabled:opacity-50 sm:min-w-0 motion-reduce:transition-none motion-reduce:active:scale-100",
+                  "flex min-h-[44px] min-w-0 items-center justify-center gap-1.5 rounded-lg border px-1.5 text-left text-xs font-medium transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-1 sm:justify-start sm:gap-2 sm:px-3 motion-reduce:transition-none",
                   active
-                    ? "border-indigo-600 bg-indigo-50 shadow-sm dark:border-indigo-500 dark:bg-indigo-950/30"
-                    : "border-gray-200 bg-white hover:border-indigo-300 hover:bg-gray-50 dark:border-neutral-800 dark:bg-neutral-900 dark:hover:border-indigo-800 dark:hover:bg-neutral-800/60"
+                    ? "border-indigo-600 bg-indigo-50 text-indigo-700 dark:border-indigo-500 dark:bg-indigo-950/30 dark:text-indigo-300"
+                    : "border-gray-200 bg-white text-gray-700 hover:bg-gray-50 dark:border-neutral-800 dark:bg-neutral-900 dark:text-gray-300 dark:hover:bg-neutral-800/60"
                 )}
               >
                 <span
                   aria-hidden="true"
                   className={cn(
-                    "flex h-8 w-8 shrink-0 items-center justify-center rounded-full border text-xs font-semibold transition-colors duration-200",
+                    "flex h-6 w-6 shrink-0 items-center justify-center rounded-full border text-[11px] font-semibold",
                     active
                       ? "border-indigo-600 bg-indigo-600 text-white dark:border-indigo-500 dark:bg-indigo-500"
-                      : completed
-                        ? "border-emerald-500 bg-emerald-50 text-emerald-700 dark:border-emerald-700 dark:bg-emerald-950/30 dark:text-emerald-300"
-                        : "border-gray-200 bg-gray-50 text-gray-500 group-hover:border-indigo-300 dark:border-neutral-700 dark:bg-neutral-950 dark:text-gray-400"
+                      : "border-gray-200 bg-gray-50 text-gray-500 dark:border-neutral-700 dark:bg-neutral-950 dark:text-gray-400"
                   )}
                 >
-                  {completed && !active ? <Check className="h-4 w-4" strokeWidth={2} /> : index + 1}
+                  {index + 1}
                 </span>
-                <span className="min-w-0">
-                  <span className={cn("block truncate text-sm font-semibold", active ? "text-indigo-700 dark:text-indigo-300" : "text-gray-900 dark:text-gray-100")}>
-                    {s.label}
-                  </span>
-                  <span className="hidden truncate text-[11px] text-gray-500 sm:block dark:text-gray-400">
-                    {s.title}
-                  </span>
-                </span>
-                <Icon className={cn("ml-auto hidden h-4 w-4 shrink-0 sm:block", active ? "text-indigo-500 dark:text-indigo-400" : "text-gray-300 dark:text-neutral-600")} strokeWidth={1.5} aria-hidden="true" />
+                <span className="truncate">{s.label}</span>
               </button>
             );
           })}
@@ -1202,13 +1096,13 @@ export function ClientAcquisitionTour({
         tabIndex={0}
         onTouchStart={onTouchStart}
         onTouchEnd={onTouchEnd}
-        className="nl-tour-panel mx-5 my-5 rounded-lg border border-gray-200 bg-gray-50/50 p-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 sm:p-6 dark:border-neutral-800 dark:bg-neutral-950/40"
+        className="mx-5 my-5 rounded-lg border border-gray-200 bg-gray-50/50 p-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 sm:p-6 dark:border-neutral-800 dark:bg-neutral-950/40"
       >
         <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
           {/* Left: title + bullets + primary action */}
           <div className="space-y-4">
             <div className="flex items-center gap-3">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600 dark:bg-indigo-950/40 dark:text-indigo-300">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-gray-100 text-gray-600 dark:bg-neutral-800 dark:text-gray-300">
                 <StepIcon className="h-5 w-5" strokeWidth={1.5} />
               </span>
               <h3 className="text-lg font-semibold tracking-tight text-gray-900 dark:text-gray-100">{step.title}</h3>
@@ -1217,7 +1111,7 @@ export function ClientAcquisitionTour({
             <ul className="space-y-2.5">
               {step.bullets.map((bullet) => (
                 <li key={bullet} className="flex items-start gap-2.5 text-sm leading-relaxed text-gray-600 dark:text-gray-300">
-                  <CircleCheck className="mt-0.5 h-4 w-4 shrink-0 text-indigo-500 dark:text-indigo-400" strokeWidth={1.5} aria-hidden="true" />
+                  <CircleCheck className="mt-0.5 h-4 w-4 shrink-0 text-gray-400 dark:text-neutral-500" strokeWidth={1.5} aria-hidden="true" />
                   <span>{bullet}</span>
                 </li>
               ))}
@@ -1225,14 +1119,14 @@ export function ClientAcquisitionTour({
 
             <div className="flex flex-wrap items-center gap-2 pt-1">
               <Link href={step.primary.href}>
-                <Button size="sm" className="min-h-[44px] sm:min-h-0">
+                <Button size="sm" className="min-h-[44px]">
                   {step.primary.label}
                   <ArrowRight className="h-4 w-4" strokeWidth={1.5} />
                 </Button>
               </Link>
               {step.secondary && (
                 <Link href={step.secondary.href}>
-                  <Button size="sm" variant="secondary" className="min-h-[44px] sm:min-h-0">
+                  <Button size="sm" variant="secondary" className="min-h-[44px]">
                     {step.secondary.label}
                   </Button>
                 </Link>
@@ -1251,51 +1145,31 @@ export function ClientAcquisitionTour({
       </div>
 
       {/* ------------------------------ Footer ------------------------------ */}
-      <footer className="flex flex-wrap items-center justify-between gap-4 border-t border-gray-100 px-5 py-4 dark:border-neutral-800 sm:px-6">
-        <div className="flex items-center gap-2">
+      <footer className="border-t border-gray-100 dark:border-neutral-800">
+        <div className="flex items-center justify-between gap-3 px-5 py-3 sm:px-6">
           <Button
             type="button"
-            size="sm"
             variant="outline"
-            onClick={() => { setAutoPlay(false); goToStep(activeStep - 1); }}
+            onClick={() => goToStep(activeStep - 1)}
             disabled={isFirst}
-            className="min-h-[44px] sm:min-h-0"
+            className="min-h-[44px] flex-1 sm:flex-none"
           >
             <ArrowLeft className="h-4 w-4" strokeWidth={1.5} />
             Back
           </Button>
+
+          <p className="shrink-0 text-xs font-medium text-gray-500 dark:text-gray-400" aria-live="polite">
+            Step <span className="tabular-nums text-gray-900 dark:text-gray-100">{activeStep + 1}</span> of {STEPS.length}
+          </p>
+
           <Button
             type="button"
-            size="sm"
-            onClick={() => { setAutoPlay(false); goToStep(activeStep + 1); }}
-            disabled={isLast}
-            className="min-h-[44px] sm:min-h-0"
+            onClick={() => isLast ? handleDismiss() : goToStep(activeStep + 1)}
+            className="min-h-[44px] flex-1 sm:flex-none"
           >
-            Next step
-            <ArrowRight className="h-4 w-4" strokeWidth={1.5} />
+            {isLast ? "Done" : "Next"}
+            {!isLast && <ArrowRight className="h-4 w-4" strokeWidth={1.5} />}
           </Button>
-          <button
-            type="button"
-            onClick={handleDismiss}
-            className="ml-1 rounded-md px-2 py-1.5 text-sm font-medium text-gray-500 underline-offset-2 transition-colors duration-200 hover:text-gray-900 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 active:text-gray-700 disabled:opacity-50 dark:text-gray-400 dark:hover:text-gray-100 dark:active:text-gray-200"
-          >
-            Skip tour
-          </button>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-1.5" aria-label="Supported platforms">
-          {PLATFORM_CHIPS.map((chip) => {
-            const Icon = chip.icon;
-            return (
-              <span
-                key={chip.label}
-                className="inline-flex items-center gap-1.5 rounded-full border border-gray-200 bg-gray-50 px-2.5 py-1 text-xs font-medium text-gray-600 dark:border-neutral-800 dark:bg-neutral-950 dark:text-gray-300"
-              >
-                <Icon className="h-3.5 w-3.5 text-gray-400 dark:text-neutral-500" strokeWidth={1.5} aria-hidden="true" />
-                {chip.label}
-              </span>
-            );
-          })}
         </div>
       </footer>
     </section>

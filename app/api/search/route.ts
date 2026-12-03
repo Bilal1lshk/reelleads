@@ -80,7 +80,7 @@ export async function POST(req: NextRequest) {
     }
 
     if (FEATURE_HOOKS && params.saveToCrm !== false && leads.length > 0) {
-      void generateHooksForTopLeadsInBackground(leads);
+      void generateHooksForTopLeadsInBackground(leads, workspaceId);
     }
 
     return NextResponse.json({

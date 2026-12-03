@@ -19,11 +19,13 @@ import {
 import {
   createSavedSearch,
   getHealthStatus,
+  getWorkspaceBusinessProfile,
   saveLeadsToCrm,
   searchLeads,
   type SearchResponse,
 } from "@/lib/api";
 import {
+  DEFAULT_BUSINESS_PROFILE,
   FEATURE_AUTOPILOT,
   FEATURE_REVIEW_BEFORE_SAVE,
   getClientProfile,
@@ -207,6 +209,12 @@ export function LeadSearchForm() {
     staleTime: 60_000,
   });
 
+  const businessProfileQuery = useQuery({
+    queryKey: ["business-profile", workspaceId],
+    queryFn: getWorkspaceBusinessProfile,
+  });
+  const { data: businessProfileData } = businessProfileQuery;
+
   const profile = React.useMemo(
     () => getClientProfile(workspaceId),
     [workspaceId]
@@ -252,6 +260,11 @@ export function LeadSearchForm() {
 
   const [lastSavedSearch, setLastSavedSearch] =
     React.useState<SavedSearchState | null>(null);
+  const savedPresetAvailableRef = React.useRef(false);
+  const profileDefaultsAppliedRef = React.useRef(false);
+  const profileLoadErrorNotifiedRef = React.useRef(false);
+  const [searchPreferencesLoaded, setSearchPreferencesLoaded] =
+    React.useState(false);
 
   const [isSearching, setIsSearching] = React.useState(false);
   const [progressRows, setProgressRows] = React.useState<SourceProgressRow[]>([]);
@@ -277,6 +290,7 @@ export function LeadSearchForm() {
       if (presetRaw) {
         const preset = JSON.parse(presetRaw) as SavedSearchState;
         if (Array.isArray(preset.niches) && preset.niches.length > 0) {
+          savedPresetAvailableRef.current = true;
           setNiches(preset.niches);
           if (Array.isArray(preset.clientTypes)) setClientTypes(preset.clientTypes);
           if (preset.sourceMode) setSourceMode(preset.sourceMode);
@@ -291,8 +305,44 @@ export function LeadSearchForm() {
       }
     } catch {
       // ignore storage errors
+    } finally {
+      setSearchPreferencesLoaded(true);
     }
   }, []);
+
+  React.useEffect(() => {
+    const businessProfile =
+      businessProfileData?.profile ||
+      (businessProfileQuery.isError ? DEFAULT_BUSINESS_PROFILE : undefined);
+    if (
+      !searchPreferencesLoaded ||
+      !businessProfile ||
+      profileDefaultsAppliedRef.current
+    ) {
+      return;
+    }
+
+    profileDefaultsAppliedRef.current = true;
+    if (!savedPresetAvailableRef.current) {
+      setNiches(businessProfile.niches);
+      setClientTypes(businessProfile.clientTypes);
+    }
+  }, [
+    businessProfileData,
+    businessProfileQuery.isError,
+    searchPreferencesLoaded,
+  ]);
+
+  React.useEffect(() => {
+    if (
+      !businessProfileQuery.isError ||
+      profileLoadErrorNotifiedRef.current
+    ) {
+      return;
+    }
+    profileLoadErrorNotifiedRef.current = true;
+    notify("Could not load saved business details. Using default lead filters.", "error");
+  }, [businessProfileQuery.isError, notify]);
 
   const isSourceConfigured = React.useCallback(
     (platform: LeadPlatform): boolean => {
@@ -487,7 +537,7 @@ export function LeadSearchForm() {
       const res = await searchLeads(
         {
           workspaceId,
-          offer: profile.offer,
+          offer: businessProfileData?.profile.offer || profile.offer,
           niche: useNiches.join(", "),
           keywords: keywords.trim() || undefined,
           companySize,
