@@ -397,7 +397,7 @@ function FindPreview() {
     <div className="space-y-4">
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <label className="block space-y-1.5">
-          <span className="text-xs font-medium text-gray-600 dark:text-gray-300">Niche</span>
+          <span className="text-xs font-medium text-muted-foreground">Niche</span>
           <Input
             value={niche}
             onChange={(e) => setNiche(e.target.value)}
@@ -406,7 +406,7 @@ function FindPreview() {
           />
         </label>
         <label className="block space-y-1.5">
-          <span className="text-xs font-medium text-gray-600 dark:text-gray-300">Location</span>
+          <span className="text-xs font-medium text-muted-foreground">Location</span>
           <Input
             value={location}
             onChange={(e) => setLocation(e.target.value)}
@@ -415,7 +415,7 @@ function FindPreview() {
           />
         </label>
         <label className="block space-y-1.5">
-          <span className="text-xs font-medium text-gray-600 dark:text-gray-300">Company type</span>
+          <span className="text-xs font-medium text-muted-foreground">Company type</span>
           <Select
             value={companyType}
             onChange={(e) => setCompanyType(e.target.value)}
@@ -434,16 +434,16 @@ function FindPreview() {
 
       <div className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-sm font-medium text-gray-900 dark:text-gray-100">
-            <span aria-live="polite" className="text-indigo-600 dark:text-indigo-400">
+          <p className="text-sm font-medium text-foreground">
+            <span aria-live="polite" className="text-brand">
               {results.length} sample {results.length === 1 ? "lead" : "leads"}
             </span>
-            <span className="ml-1.5 text-xs font-normal text-gray-400 dark:text-neutral-500">
+            <span className="ml-1.5 text-xs font-normal text-muted-foreground/60">
               for {niche || "any niche"}{location ? ` in ${location}` : ""}
             </span>
           </p>
-          <label className="flex items-center gap-2 text-xs font-medium text-gray-600 dark:text-gray-300">
-            <ListFilter className="h-3.5 w-3.5 text-gray-400" strokeWidth={1.5} />
+          <label className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
+            <ListFilter className="h-3.5 w-3.5 text-muted-foreground/60" strokeWidth={1.5} />
             <span className="sr-only">Filter results</span>
             <Select
               value={filter}
@@ -462,12 +462,12 @@ function FindPreview() {
           {results.map((lead) => (
             <li
               key={lead.id}
-              className="rounded-[10px] border border-gray-200 bg-white px-3 py-2.5 dark:border-neutral-800 dark:bg-neutral-900"
+              className="rounded-xl border border-border bg-card px-3 py-2.5"
             >
               <div className="flex items-center justify-between gap-3">
                 <div className="min-w-0">
-                  <p className="truncate text-sm font-semibold text-gray-900 dark:text-gray-100">{lead.name}</p>
-                  <p className="truncate text-xs text-gray-500 dark:text-gray-400">
+                  <p className="truncate text-sm font-semibold text-foreground">{lead.name}</p>
+                  <p className="truncate text-xs text-muted-foreground">
                     {lead.companyType} · {lead.location}
                   </p>
                 </div>
@@ -475,7 +475,7 @@ function FindPreview() {
                   <ScoreBadge score={lead.score} />
                 </span>
               </div>
-              <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
+              <p className="mt-2 text-xs text-muted-foreground">
                 {niche.trim() ? `Niche match: ${lead.niche}` : null}
                 {niche.trim() && " · "}
                 {lead.verifiedEmail ? "Verified email" : "Email not verified"}
@@ -483,7 +483,7 @@ function FindPreview() {
             </li>
           ))}
           {results.length === 0 && (
-            <li className="rounded-[10px] border border-dashed border-gray-200 px-3 py-6 text-center text-sm text-gray-400 dark:border-neutral-800 dark:text-neutral-500">
+            <li className="rounded-xl border border-dashed border-border px-3 py-6 text-center text-sm text-muted-foreground/60">
               No sample leads match. Adjust your search filters.
             </li>
           )}
@@ -564,16 +564,16 @@ function DemoCard({
     <section
       aria-label={ariaLabel ?? title}
       className={cn(
-        "rounded-[10px] border border-gray-200 bg-white p-4 dark:border-neutral-800 dark:bg-neutral-900",
+        "rounded-xl border border-border bg-card p-4  ",
         className
       )}
     >
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2">
-          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-gray-50 text-gray-500 dark:bg-neutral-950 dark:text-gray-400">
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-muted/50 text-muted-foreground">
             <Icon className="h-4 w-4" strokeWidth={1.5} />
           </span>
-          <h4 className="truncate text-sm font-semibold text-gray-900 dark:text-gray-100">{title}</h4>
+          <h4 className="truncate text-sm font-semibold text-foreground">{title}</h4>
         </div>
         {action}
       </div>
@@ -640,19 +640,19 @@ function ReachOutPreview() {
     <div className="min-w-0 space-y-4">
       {/* Sample lead chip + dropdown of 3 sample leads */}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <label className="inline-flex min-h-[44px] max-w-full items-center gap-2 rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-sm transition-colors duration-200 hover:bg-gray-50 focus-within:ring-2 focus-within:ring-indigo-600 focus-within:ring-offset-1 dark:border-neutral-800 dark:bg-neutral-900 dark:hover:bg-neutral-800">
-          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-gray-100 text-[11px] font-semibold text-gray-700 dark:bg-neutral-800 dark:text-gray-200" aria-hidden="true">
+        <label className="inline-flex min-h-[44px] max-w-full items-center gap-2 rounded-lg border border-border bg-card px-3 py-1.5 text-sm transition-colors duration-200 hover:bg-muted/50 focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-1">
+          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-muted text-[11px] font-semibold text-foreground" aria-hidden="true">
             {lead.firstName.charAt(0)}
           </span>
           <span className="sr-only">Sample lead</span>
           <select
             value={leadId}
             onChange={(e) => setLeadId(e.target.value)}
-            className="min-w-0 max-w-[200px] cursor-pointer truncate bg-transparent text-sm font-medium text-gray-900 focus-visible:outline-none dark:text-gray-100"
+            className="min-w-0 max-w-[200px] cursor-pointer truncate bg-transparent text-sm font-medium text-foreground focus-visible:outline-none"
             aria-label="Sample lead"
           >
             {SAMPLE_LEADS.map((l) => (
-              <option key={l.id} value={l.id} className="text-gray-900">
+              <option key={l.id} value={l.id} className="text-foreground">
                 {l.firstName} at {l.company}
               </option>
             ))}
@@ -664,7 +664,7 @@ function ReachOutPreview() {
       <div
         role="tablist"
         aria-label="Message channel"
-        className="grid grid-cols-3 gap-1 rounded-lg border border-gray-200 bg-gray-50 p-1 dark:border-neutral-800 dark:bg-neutral-950"
+        className="grid grid-cols-3 gap-1 rounded-lg border border-border bg-muted/50 p-1"
       >
         {CHANNELS.map((c, index) => {
           const Icon = c.icon;
@@ -682,10 +682,10 @@ function ReachOutPreview() {
               onClick={() => setChannel(c.id)}
               onKeyDown={(e) => onChannelKeyDown(e, index)}
               className={cn(
-                "flex min-h-[44px] items-center justify-center gap-2 rounded-md px-2 py-2 text-sm font-medium transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-1 disabled:opacity-50 motion-reduce:transition-none",
+                "flex min-h-[44px] items-center justify-center gap-2 rounded-md px-2 py-2 text-sm font-medium transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 disabled:opacity-50 motion-reduce:transition-none",
                 active
-                  ? "bg-white text-indigo-700 dark:bg-neutral-900 dark:text-indigo-300"
-                  : "text-gray-600 hover:bg-white/70 hover:text-gray-900 dark:text-gray-400 dark:hover:bg-neutral-900 dark:hover:text-gray-100"
+                  ? "bg-card text-brand  "
+                  : "text-muted-foreground hover:bg-card/70 hover:text-foreground   "
               )}
             >
               <Icon className="h-4 w-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
@@ -724,7 +724,7 @@ function ReachOutPreview() {
           {channel === "email" ? (
             <div className="space-y-3">
               <label className="block space-y-1.5">
-                <span className="text-xs font-medium text-gray-600 dark:text-gray-300">Subject</span>
+                <span className="text-xs font-medium text-muted-foreground">Subject</span>
                 <Input
                   value={emailSubject}
                   onChange={(e) => setEmailSubject(e.target.value)}
@@ -734,48 +734,48 @@ function ReachOutPreview() {
               </label>
               <MergeFieldRow onInsert={(v) => insertVariable(setEmailBody, v)} />
               <label className="block space-y-1.5">
-                <span className="text-xs font-medium text-gray-600 dark:text-gray-300">Body</span>
+                <span className="text-xs font-medium text-muted-foreground">Body</span>
                 <textarea
                   value={emailBody}
                   onChange={(e) => setEmailBody(e.target.value)}
                   rows={6}
                   aria-label="Email body"
-                  className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm leading-relaxed text-gray-900 placeholder:text-gray-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-1 dark:border-neutral-800 dark:bg-neutral-900 dark:text-gray-100"
+                  className="w-full rounded-lg border border-border bg-card px-3 py-2 text-sm leading-relaxed text-foreground placeholder:text-muted-foreground/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1"
                 />
               </label>
-              <div className="flex items-center justify-between text-[11px] text-gray-400 dark:text-neutral-500">
+              <div className="flex items-center justify-between text-[11px] text-muted-foreground/60">
                 <span>{emailBody.length} chars</span>
                 <span>Merge fields supported</span>
               </div>
 
               {/* Rendered preview in the same card; grows to fit; no inner scroll */}
-              <div className="rounded-lg border border-gray-200 bg-gray-50/70 dark:border-neutral-800 dark:bg-neutral-950" aria-label="Rendered preview">
-                <div className="border-b border-gray-100 px-3 py-2 dark:border-neutral-800">
-                  <p className="truncate text-[11px] text-gray-500 dark:text-gray-400">To: {lead.email}</p>
-                  <p className="break-words text-sm font-semibold text-gray-900 dark:text-gray-100">{renderedSubject}</p>
+              <div className="rounded-lg border border-border bg-muted/40" aria-label="Rendered preview">
+                <div className="border-b border-border px-3 py-2">
+                  <p className="truncate text-[11px] text-muted-foreground">To: {lead.email}</p>
+                  <p className="break-words text-sm font-semibold text-foreground">{renderedSubject}</p>
                 </div>
-                <p className="whitespace-pre-wrap break-words px-3 py-2.5 text-sm leading-relaxed text-gray-700 dark:text-gray-300">{renderedEmail}</p>
+                <p className="whitespace-pre-wrap break-words px-3 py-2.5 text-sm leading-relaxed text-foreground">{renderedEmail}</p>
               </div>
             </div>
           ) : channel === "whatsapp" ? (
             <div className="space-y-3">
               <MergeFieldRow onInsert={(v) => insertVariable(setWaBody, v)} />
               {/* Chat bubble style */}
-              <div className="rounded-lg bg-gray-50 p-3 dark:bg-neutral-950">
+              <div className="rounded-lg bg-muted/50 p-3">
                 <textarea
                   value={waBody}
                   onChange={(e) => setWaBody(e.target.value)}
                   rows={4}
                   aria-label="WhatsApp message"
-                  className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm leading-relaxed text-gray-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 dark:border-neutral-800 dark:bg-neutral-900 dark:text-gray-100"
+                  className="w-full rounded-lg border border-border bg-card px-3 py-2 text-sm leading-relaxed text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 />
-                <div className="mt-1.5 flex items-center justify-between text-[11px] text-gray-400 dark:text-neutral-500">
+                <div className="mt-1.5 flex items-center justify-between text-[11px] text-muted-foreground/60">
                   <span>{waBody.length} chars</span>
                   <span>Casual tone</span>
                 </div>
               </div>
               <div className="flex justify-end" aria-label="Rendered preview">
-                <div className="max-w-[85%] whitespace-pre-wrap break-words rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm leading-relaxed text-gray-700 dark:border-neutral-800 dark:bg-neutral-900 dark:text-gray-300">
+                <div className="max-w-[85%] whitespace-pre-wrap break-words rounded-lg border border-border bg-card px-3 py-2 text-sm leading-relaxed text-foreground">
                   {renderedWa}
                 </div>
               </div>
@@ -784,21 +784,21 @@ function ReachOutPreview() {
             <div className="space-y-3">
               <MergeFieldRow onInsert={(v) => insertVariable(setIgBody, v)} />
               {/* DM style bubble */}
-              <div className="rounded-lg bg-gray-50 p-3 dark:bg-neutral-950">
+              <div className="rounded-lg bg-muted/50 p-3">
                 <textarea
                   value={igBody}
                   onChange={(e) => setIgBody(e.target.value)}
                   rows={4}
                   aria-label="Instagram message"
-                  className="w-full rounded-2xl rounded-br-sm border border-gray-200 bg-white px-3 py-2 text-sm leading-relaxed text-gray-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 dark:border-neutral-800 dark:bg-neutral-900 dark:text-gray-100"
+                  className="w-full rounded-2xl rounded-br-sm border border-border bg-card px-3 py-2 text-sm leading-relaxed text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 />
-                <div className="mt-1.5 flex items-center justify-between text-[11px] text-gray-400 dark:text-neutral-500">
+                <div className="mt-1.5 flex items-center justify-between text-[11px] text-muted-foreground/60">
                   <span>{igBody.length} chars</span>
                   <span>Sample profile</span>
                 </div>
               </div>
               <div className="flex justify-start" aria-label="Rendered preview">
-                <div className="max-w-[85%] whitespace-pre-wrap break-words rounded-2xl rounded-bl-sm bg-gray-200 px-3 py-2 text-sm leading-relaxed text-gray-900 dark:bg-neutral-800 dark:text-gray-100">
+                <div className="max-w-[85%] whitespace-pre-wrap break-words rounded-2xl rounded-bl-sm bg-muted px-3 py-2 text-sm leading-relaxed text-foreground">
                   {renderedIg}
                 </div>
               </div>
@@ -807,7 +807,7 @@ function ReachOutPreview() {
         </DemoCard>
 
           <DemoCard title="Message suggestions" icon={PenLine} ariaLabel="Message suggestions">
-            <p className="mb-3 text-xs text-gray-500 dark:text-gray-400">
+            <p className="mb-3 text-xs text-muted-foreground">
               Choose a draft for {lead.firstName} at {lead.company}.
             </p>
             <div className="mt-3 flex flex-wrap gap-1.5" role="group" aria-label="Variations">
@@ -818,10 +818,10 @@ function ReachOutPreview() {
                   onClick={() => applySuggestion(i)}
                   aria-pressed={variation === i}
                   className={cn(
-                    "min-h-[44px] rounded-full border px-3 py-1.5 text-xs font-medium transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 dark:focus-visible:ring-offset-neutral-900",
+                    "min-h-[44px] rounded-full border px-3 py-1.5 text-xs font-medium transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ",
                     variation === i
-                      ? "border-indigo-600 bg-indigo-600 text-white dark:border-indigo-500 dark:bg-indigo-500"
-                      : "border-gray-200 bg-white text-gray-600 hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700 dark:border-neutral-800 dark:bg-neutral-950 dark:text-gray-300 dark:hover:border-indigo-800"
+                      ? "border-primary bg-primary text-primary-foreground  "
+                      : "border-border bg-card text-muted-foreground hover:border-brand/40 hover:bg-brand-soft hover:text-brand    "
                   )}
                 >
                   Draft {i + 1}
@@ -832,7 +832,7 @@ function ReachOutPreview() {
 
         <DemoCard title="Sequence" icon={Clock} ariaLabel="Sequence card">
           <div className="mb-3 flex flex-wrap items-center gap-2">
-            <p className="text-xs text-gray-500 dark:text-gray-400">
+            <p className="text-xs text-muted-foreground">
               Follow-ups stop when a lead replies.
             </p>
           </div>
@@ -842,15 +842,15 @@ function ReachOutPreview() {
               const Icon = s.icon;
               return (
                 <li key={s.day} className="flex items-start gap-3">
-                  <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-indigo-50 text-indigo-600 dark:bg-indigo-950/40 dark:text-indigo-300">
+                  <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-soft text-brand">
                     <Icon className="h-4 w-4" strokeWidth={1.5} />
                   </span>
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-baseline gap-2">
-                      <span className="text-xs font-semibold text-gray-900 dark:text-gray-100">{s.day}</span>
-                      <span className="text-[11px] text-gray-500 dark:text-gray-400">{s.label}</span>
+                      <span className="text-xs font-semibold text-foreground">{s.day}</span>
+                      <span className="text-[11px] text-muted-foreground">{s.label}</span>
                     </div>
-                    <p className="mt-1 break-words rounded-lg border border-gray-200 bg-gray-50/70 px-3 py-2 text-xs leading-relaxed text-gray-700 dark:border-neutral-800 dark:bg-neutral-950 dark:text-gray-300">
+                    <p className="mt-1 break-words rounded-lg border border-border bg-muted/40 px-3 py-2 text-xs leading-relaxed text-foreground">
                       {sequenceMessages[i]}
                     </p>
                   </div>
@@ -869,13 +869,13 @@ function ReachOutPreview() {
 function MergeFieldRow({ onInsert }: { onInsert: (variable: string) => void }) {
   return (
     <div className="flex flex-wrap items-center gap-1.5">
-      <span className="text-[11px] font-medium text-gray-500 dark:text-gray-400">Insert:</span>
+      <span className="text-[11px] font-medium text-muted-foreground">Insert:</span>
       {TEMPLATE_VARIABLES.map((variable) => (
         <button
           key={variable.value}
           type="button"
           onClick={() => onInsert(variable.value)}
-          className="rounded-md border border-gray-200 bg-gray-50 px-2 py-1 font-mono text-[11px] text-gray-600 transition-colors duration-200 hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 dark:border-neutral-800 dark:bg-neutral-950 dark:text-gray-300 dark:hover:border-indigo-800 dark:hover:bg-indigo-950/30 dark:hover:text-indigo-300"
+          className="rounded-md border border-border bg-muted/50 px-2 py-1 font-mono text-[11px] text-muted-foreground transition-colors duration-200 hover:border-brand/40 hover:bg-brand-soft hover:text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           + {variable.label}
         </button>
@@ -892,42 +892,42 @@ function TrackPreview() {
   const maxBucket = Math.max(...SCORE_BUCKETS.map((b) => b.count));
   return (
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-      <div className="rounded-lg border border-gray-200 bg-white p-4 dark:border-neutral-800 dark:bg-neutral-900">
-        <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+      <div className="rounded-lg border border-border bg-card p-4">
+        <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
           Sample analytics
         </p>
         <div className="grid grid-cols-2 gap-2">
           {TRACK_METRICS.map((metric) => (
-            <div key={metric.key} className="rounded-lg border border-gray-100 bg-gray-50/70 px-3 py-2.5 dark:border-neutral-800 dark:bg-neutral-950">
-              <p className="text-xl font-semibold tabular-nums text-indigo-600 dark:text-indigo-400">
+            <div key={metric.key} className="rounded-lg border border-border bg-muted/40 px-3 py-2.5">
+              <p className="text-xl font-semibold tabular-nums text-brand">
                 {metric.value.toLocaleString()}
               </p>
-              <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">{metric.label}</p>
+              <p className="mt-0.5 text-xs text-muted-foreground">{metric.label}</p>
             </div>
           ))}
         </div>
-        <p className="mt-3 text-[11px] text-gray-400 dark:text-neutral-500">Sample numbers. Your live analytics come from your own data.</p>
+        <p className="mt-3 text-[11px] text-muted-foreground/60">Sample numbers. Your live analytics come from your own data.</p>
       </div>
 
-      <div className="rounded-lg border border-gray-200 bg-white p-4 dark:border-neutral-800 dark:bg-neutral-900">
-        <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+      <div className="rounded-lg border border-border bg-card p-4">
+        <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
           Score distribution
         </p>
         <div className="space-y-2.5" role="img" aria-label={`Score distribution: ${SCORE_BUCKETS.map((b) => `${b.label}: ${b.count}`).join(", ")}`}>
           {SCORE_BUCKETS.map((bucket) => (
             <div key={bucket.label} className="flex items-center gap-2">
-              <span className="w-12 shrink-0 text-right text-[11px] tabular-nums text-gray-500 dark:text-gray-400">{bucket.label}</span>
-              <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-gray-100 dark:bg-neutral-800">
+              <span className="w-12 shrink-0 text-right text-[11px] tabular-nums text-muted-foreground">{bucket.label}</span>
+              <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-muted">
                 <div
-                  className="h-full rounded-full bg-gray-400 dark:bg-neutral-500"
+                  className="h-full rounded-full bg-gray-400"
                   style={{ width: `${Math.max(4, Math.round((bucket.count / maxBucket) * 100))}%` }}
                 />
               </div>
-              <span className="w-10 shrink-0 text-right text-[11px] font-semibold tabular-nums text-gray-900 dark:text-gray-100">{bucket.count}</span>
+              <span className="w-10 shrink-0 text-right text-[11px] font-semibold tabular-nums text-foreground">{bucket.count}</span>
             </div>
           ))}
         </div>
-        <p className="mt-3 text-[11px] text-gray-400 dark:text-neutral-500">Higher scores indicate a closer fit.</p>
+        <p className="mt-3 text-[11px] text-muted-foreground/60">Higher scores indicate a closer fit.</p>
       </div>
     </div>
   );
@@ -962,7 +962,7 @@ export function ClientAcquisitionTour({
     }
   }, []);
 
-  const visible = openOverride || !dismissed;
+  const visible = Boolean(openOverride);
   if (!visible) return null;
 
   const step = STEPS[activeStep];
@@ -1014,15 +1014,15 @@ export function ClientAcquisitionTour({
   return (
     <section
       aria-label="Lead generation walkthrough"
-      className="w-full rounded-[10px] border border-gray-200 bg-white shadow-sm dark:border-neutral-800 dark:bg-neutral-900"
+      className="w-full rounded-xl border border-border bg-card shadow-sm"
     >
       {/* ------------------------------ Header ------------------------------ */}
       <header className="flex flex-wrap items-start justify-between gap-4 px-5 pt-5 pb-4 sm:px-6">
         <div className="min-w-0 space-y-1">
-          <h2 className="text-2xl font-semibold tracking-tight text-gray-900 dark:text-gray-100">
+          <h2 className="text-2xl font-semibold tracking-tight text-foreground">
             Find leads. Build relationships.
           </h2>
-          <p className="text-sm text-gray-500 dark:text-gray-400">
+          <p className="text-sm text-muted-foreground">
             Explore each step with local sample data. Nothing is sent or saved.
           </p>
         </div>
@@ -1033,7 +1033,7 @@ export function ClientAcquisitionTour({
             onClick={handleDismiss}
             aria-label="Close walkthrough"
             title="Close"
-            className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-gray-400 transition-colors duration-200 hover:bg-gray-100 hover:text-gray-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 active:bg-gray-200 disabled:opacity-50 dark:hover:bg-neutral-800 dark:hover:text-gray-200 dark:active:bg-neutral-700"
+            className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-muted-foreground/60 transition-colors duration-200 hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:bg-muted disabled:opacity-50"
           >
             <X className="h-4 w-4" strokeWidth={1.5} />
           </button>
@@ -1063,10 +1063,10 @@ export function ClientAcquisitionTour({
                 onClick={() => goToStep(index)}
                 onKeyDown={(e) => onTabKeyDown(e, index)}
                 className={cn(
-                  "flex min-h-[44px] min-w-0 items-center justify-center gap-1.5 rounded-lg border px-1.5 text-left text-xs font-medium transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-1 sm:justify-start sm:gap-2 sm:px-3 motion-reduce:transition-none",
+                  "flex min-h-[44px] min-w-0 items-center justify-center gap-1.5 rounded-lg border px-1.5 text-left text-xs font-medium transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 sm:justify-start sm:gap-2 sm:px-3 motion-reduce:transition-none",
                   active
-                    ? "border-indigo-600 bg-indigo-50 text-indigo-700 dark:border-indigo-500 dark:bg-indigo-950/30 dark:text-indigo-300"
-                    : "border-gray-200 bg-white text-gray-700 hover:bg-gray-50 dark:border-neutral-800 dark:bg-neutral-900 dark:text-gray-300 dark:hover:bg-neutral-800/60"
+                    ? "border-primary bg-brand-soft text-brand   "
+                    : "border-border bg-card text-foreground hover:bg-muted/50    "
                 )}
               >
                 <span
@@ -1074,8 +1074,8 @@ export function ClientAcquisitionTour({
                   className={cn(
                     "flex h-6 w-6 shrink-0 items-center justify-center rounded-full border text-[11px] font-semibold",
                     active
-                      ? "border-indigo-600 bg-indigo-600 text-white dark:border-indigo-500 dark:bg-indigo-500"
-                      : "border-gray-200 bg-gray-50 text-gray-500 dark:border-neutral-700 dark:bg-neutral-950 dark:text-gray-400"
+                      ? "border-primary bg-primary text-primary-foreground  "
+                      : "border-border bg-muted/50 text-muted-foreground   "
                   )}
                 >
                   {index + 1}
@@ -1096,22 +1096,22 @@ export function ClientAcquisitionTour({
         tabIndex={0}
         onTouchStart={onTouchStart}
         onTouchEnd={onTouchEnd}
-        className="mx-5 my-5 rounded-lg border border-gray-200 bg-gray-50/50 p-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 sm:p-6 dark:border-neutral-800 dark:bg-neutral-950/40"
+        className="mx-5 my-5 rounded-lg border border-border bg-muted/40 p-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:p-6"
       >
         <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
           {/* Left: title + bullets + primary action */}
           <div className="space-y-4">
             <div className="flex items-center gap-3">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-gray-100 text-gray-600 dark:bg-neutral-800 dark:text-gray-300">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
                 <StepIcon className="h-5 w-5" strokeWidth={1.5} />
               </span>
-              <h3 className="text-lg font-semibold tracking-tight text-gray-900 dark:text-gray-100">{step.title}</h3>
+              <h3 className="text-lg font-semibold tracking-tight text-foreground">{step.title}</h3>
             </div>
 
             <ul className="space-y-2.5">
               {step.bullets.map((bullet) => (
-                <li key={bullet} className="flex items-start gap-2.5 text-sm leading-relaxed text-gray-600 dark:text-gray-300">
-                  <CircleCheck className="mt-0.5 h-4 w-4 shrink-0 text-gray-400 dark:text-neutral-500" strokeWidth={1.5} aria-hidden="true" />
+                <li key={bullet} className="flex items-start gap-2.5 text-sm leading-relaxed text-muted-foreground">
+                  <CircleCheck className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground/60" strokeWidth={1.5} aria-hidden="true" />
                   <span>{bullet}</span>
                 </li>
               ))}
@@ -1145,7 +1145,7 @@ export function ClientAcquisitionTour({
       </div>
 
       {/* ------------------------------ Footer ------------------------------ */}
-      <footer className="border-t border-gray-100 dark:border-neutral-800">
+      <footer className="border-t border-border">
         <div className="flex items-center justify-between gap-3 px-5 py-3 sm:px-6">
           <Button
             type="button"
@@ -1158,8 +1158,8 @@ export function ClientAcquisitionTour({
             Back
           </Button>
 
-          <p className="shrink-0 text-xs font-medium text-gray-500 dark:text-gray-400" aria-live="polite">
-            Step <span className="tabular-nums text-gray-900 dark:text-gray-100">{activeStep + 1}</span> of {STEPS.length}
+          <p className="shrink-0 text-xs font-medium text-muted-foreground" aria-live="polite">
+            Step <span className="tabular-nums text-foreground">{activeStep + 1}</span> of {STEPS.length}
           </p>
 
           <Button

@@ -38,39 +38,39 @@ export function SearchSummary({
 
   return (
     <>
-      {/* Desktop sticky 320px summary card */}
+      {/* Desktop sticky summary card */}
       <aside
         aria-label="Search summary"
-        className="hidden lg:block lg:sticky lg:top-16 w-[320px] shrink-0"
+        className="hidden w-[320px] shrink-0 lg:sticky lg:top-20 lg:block"
       >
-        <div className="rounded-[8px] border border-gray-200 bg-white p-4 dark:border-neutral-800 dark:bg-neutral-900">
-          <div className="flex items-center justify-between border-b border-gray-200 pb-3 dark:border-neutral-800">
-            <h2 className="text-sm font-semibold text-gray-900 dark:text-gray-100">
+        <div className="overflow-hidden rounded-xl border border-border bg-card shadow-card">
+          <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-3">
+            <h2 className="text-[12.5px] font-semibold text-foreground">
               Search summary
             </h2>
-            <span className="text-xs text-gray-500 dark:text-gray-400">
+            <span className="rounded-md bg-muted px-1.5 py-0.5 text-[10.5px] font-medium tabular-nums text-muted-foreground">
               {estimatedTime}
             </span>
           </div>
 
-          <dl className="divide-y divide-gray-100 py-1 text-xs dark:divide-neutral-800">
+          <dl className="divide-y divide-border/60 px-4">
             {rows.map((row) => (
               <div
                 key={row.stepId}
-                className="flex items-start justify-between gap-3 py-2.5"
+                className="group flex items-start justify-between gap-3 py-2.5"
               >
                 <div className="min-w-0 flex-1">
-                  <dt className="text-gray-500 dark:text-gray-400">
+                  <dt className="text-[10.5px] font-medium uppercase tracking-[0.06em] text-muted-foreground">
                     {row.label}
                   </dt>
-                  <dd className="mt-0.5 break-words font-medium text-gray-900 dark:text-gray-100">
+                  <dd className="mt-0.5 break-words text-[12px] font-medium leading-5 text-foreground">
                     {row.value}
                   </dd>
                 </div>
                 <button
                   type="button"
                   onClick={() => onEditStep(row.stepId)}
-                  className="shrink-0 text-xs font-medium text-indigo-600 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 rounded px-1 dark:text-indigo-400 cursor-pointer"
+                  className="shrink-0 rounded px-1 text-[11px] font-medium text-brand opacity-80 transition-opacity hover:underline hover:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 cursor-pointer"
                 >
                   Edit
                 </button>
@@ -78,45 +78,45 @@ export function SearchSummary({
             ))}
           </dl>
 
-          <div className="mt-3 space-y-2 border-t border-gray-200 pt-3 dark:border-neutral-800">
+          <div className="space-y-2 border-t border-border bg-muted/25 p-3">
             <Button
               type="button"
               disabled={isDisabled}
               onClick={onSubmit}
-              className="w-full h-9"
+              className="h-9 w-full"
             >
               {isSubmitting ? (
                 <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
               ) : (
-                <Search className="h-4 w-4" aria-hidden="true" />
+                <Search className="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
               )}
               {isSubmitting ? "Searching..." : "Find leads"}
             </Button>
 
-            {disabledReason && !isSubmitting && (
-              <p className="text-center text-xs text-gray-500 dark:text-gray-400">
+            {disabledReason && !isSubmitting ? (
+              <p className="text-center text-[11px] leading-4 text-muted-foreground">
                 {disabledReason}
               </p>
-            )}
+            ) : null}
 
-            {onSaveSearch && (
+            {onSaveSearch ? (
               <Button
                 type="button"
                 variant="outline"
                 disabled={isDisabled}
                 onClick={onSaveSearch}
-                className="w-full h-8 text-xs"
+                className="h-8 w-full text-[11.5px]"
               >
                 Save this search
               </Button>
-            )}
+            ) : null}
 
-            <div className="flex items-center justify-between pt-1">
+            <div className="flex items-center justify-between px-0.5 pt-0.5">
               <button
                 type="button"
                 disabled={isSubmitting}
                 onClick={onReset}
-                className="text-xs font-medium text-gray-500 hover:text-gray-900 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 rounded px-1 disabled:opacity-50 dark:text-gray-400 dark:hover:text-gray-200 cursor-pointer"
+                className="rounded px-1 text-[11px] font-medium text-muted-foreground transition-colors hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 disabled:opacity-50 cursor-pointer"
               >
                 Reset
               </button>
@@ -124,7 +124,7 @@ export function SearchSummary({
                 type="button"
                 disabled={isSubmitting}
                 onClick={onSavePreset}
-                className="text-xs font-medium text-gray-600 hover:text-gray-900 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 rounded px-1 disabled:opacity-50 dark:text-gray-300 dark:hover:text-gray-100 cursor-pointer"
+                className="rounded px-1 text-[11px] font-medium text-muted-foreground transition-colors hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 disabled:opacity-50 cursor-pointer"
               >
                 Save as preset
               </button>
@@ -134,13 +134,13 @@ export function SearchSummary({
       </aside>
 
       {/* Mobile sticky bottom bar */}
-      <div className="fixed bottom-0 left-0 right-0 z-30 border-t border-gray-200 bg-white px-4 py-3 lg:hidden dark:border-neutral-800 dark:bg-neutral-900">
+      <div className="fixed bottom-0 left-0 right-0 z-30 border-t border-border bg-card/95 px-4 py-3 backdrop-blur lg:hidden">
         <div className="mx-auto flex max-w-[720px] items-center justify-between gap-3">
           <div className="min-w-0 flex-1">
-            <p className="truncate text-xs font-medium text-gray-900 dark:text-gray-100">
+            <p className="truncate text-[12px] font-medium text-foreground">
               {rows[0]?.value || "No niches"} · {rows[4]?.value || "50 leads"}
             </p>
-            <p className="truncate text-[11px] text-gray-500 dark:text-gray-400">
+            <p className="truncate text-[11px] text-muted-foreground">
               {disabledReason ? disabledReason : estimatedTime}
             </p>
           </div>
@@ -153,7 +153,7 @@ export function SearchSummary({
             {isSubmitting ? (
               <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
             ) : (
-              <Search className="h-4 w-4" aria-hidden="true" />
+              <Search className="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
             )}
             {isSubmitting ? "Searching..." : "Find leads"}
           </Button>

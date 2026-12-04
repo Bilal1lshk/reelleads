@@ -35,6 +35,8 @@ import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { ScoreBadge } from "@/components/score-badge";
 import { useToast } from "@/components/providers";
+import { PageHeader } from "@/components/ui/page-header";
+import { Badge } from "@/components/ui/badge";
 
 type TabId = "dashboard" | "new" | "suppression";
 
@@ -75,13 +77,13 @@ function previewRender(template: string, lead: Lead, senderName: string): string
 }
 
 const STATUS_BADGE: Record<string, string> = {
-  queued: "bg-gray-100 text-gray-700 dark:bg-neutral-800 dark:text-gray-300",
-  sending: "bg-indigo-50 text-indigo-700 dark:bg-indigo-950/30 dark:text-indigo-300",
+  queued: "bg-muted text-foreground  ",
+  sending: "bg-brand-soft text-brand  ",
   sent: "bg-blue-50 text-blue-700 dark:bg-blue-950/30 dark:text-blue-300",
   replied: "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/30 dark:text-emerald-300",
   bounced: "bg-amber-50 text-amber-800 dark:bg-amber-950/30 dark:text-amber-300",
   failed: "bg-red-50 text-red-700 dark:bg-red-950/30 dark:text-red-300",
-  cancelled: "bg-gray-100 text-gray-400 dark:bg-neutral-800 dark:text-neutral-500",
+  cancelled: "bg-muted text-muted-foreground/60  ",
 };
 
 export default function CampaignsPage() {
@@ -505,55 +507,51 @@ export default function CampaignsPage() {
   return (
     <div className="mx-auto max-w-6xl space-y-5 text-sm">
       {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-lg font-semibold tracking-tight text-gray-900 dark:text-gray-100">
-            SMTP Email Campaigns
-          </h1>
-          <p className="text-xs text-gray-500 dark:text-gray-400">
-            Queued outreach with per-account daily caps, follow-up sequences, suppression lists, and reply detection.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 rounded-[8px] border border-gray-200 bg-white px-2.5 py-1.5 text-xs font-medium text-gray-700 dark:border-neutral-800 dark:bg-neutral-900 dark:text-gray-300">
-            <span
-              className={cn(
-                "h-2 w-2 rounded-full",
-                smtpStatus?.configured ? "bg-emerald-500" : "bg-amber-400"
-              )}
-            />
-            {smtpStatus?.configured
-              ? `SMTP: ${smtpStatus.fromEmail}`
-              : "SMTP Not Configured"}
-          </span>
-
-          <Link href="/settings">
-            <Button variant="outline" size="sm">
-              <Settings className="h-3.5 w-3.5" />
-              SMTP Settings
+      <PageHeader
+        title="Campaigns"
+        description="Queued email outreach with daily caps, follow-ups, suppression lists, and reply detection."
+        actions={
+          <>
+            <Badge
+              variant={smtpStatus?.configured ? "success" : "warning"}
+              className="h-7 gap-1.5 px-2.5"
+            >
+              <span
+                className={cn(
+                  "h-1.5 w-1.5 rounded-full",
+                  smtpStatus?.configured ? "bg-emerald-500" : "bg-amber-500"
+                )}
+              />
+              {smtpStatus?.configured ? "SMTP ready" : "SMTP not configured"}
+            </Badge>
+            <Button variant="outline" size="sm" asChild>
+              <Link href="/settings">
+                <Settings className="h-3.5 w-3.5" strokeWidth={1.8} />
+                SMTP settings
+              </Link>
             </Button>
-          </Link>
-        </div>
-      </div>
+          </>
+        }
+      />
 
       {/* SMTP Quick Test / Alert */}
       {!smtpStatus?.configured && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-200 bg-amber-50/70 px-4 py-3 text-xs text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-200">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-300/70 bg-amber-50 px-4 py-3 text-[12px] text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-200">
           <div className="flex items-center gap-2">
-            <AlertCircle className="h-4 w-4 shrink-0" />
+            <AlertCircle className="h-3.5 w-3.5 shrink-0" strokeWidth={1.8} />
             <span>
-              Configure your encrypted SMTP credentials in Settings before sending queued campaigns.
+              Configure your encrypted SMTP credentials in Settings before
+              sending queued campaigns.
             </span>
           </div>
-          <Link href="/settings" className="font-semibold underline">
-            Configure SMTP →
+          <Link href="/settings" className="font-semibold underline underline-offset-2">
+            Configure SMTP
           </Link>
         </div>
       )}
 
       {smtpStatus?.configured && (
-        <div className="rounded-lg border border-gray-200 bg-white p-3 dark:border-neutral-800 dark:bg-neutral-900">
+        <div className="rounded-xl border border-border bg-card shadow-card p-3">
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -561,7 +559,7 @@ export default function CampaignsPage() {
             }}
             className="flex flex-wrap items-center gap-2"
           >
-            <span className="text-xs font-medium text-gray-600 dark:text-gray-300">
+            <span className="text-xs font-medium text-muted-foreground">
               Quick SMTP test:
             </span>
             <Input
@@ -580,7 +578,7 @@ export default function CampaignsPage() {
             >
               {testSmtpMutation.isPending ? "Sending..." : "Send test email"}
             </Button>
-            <span className="ml-auto text-[11px] text-gray-500">
+            <span className="ml-auto text-[11px] text-muted-foreground">
               Daily quota: {summary?.sentToday ?? 0} / {summary?.dailyCap ?? smtpStatus.dailyCap ?? 50} sent today
             </span>
           </form>
@@ -597,8 +595,8 @@ export default function CampaignsPage() {
         </div>
       )}
 
-      {/* KPI Summary Bar */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-6">
+      {/* KPI strip */}
+      <div className="grid grid-cols-3 divide-x divide-border overflow-hidden rounded-xl border border-border bg-card shadow-card sm:grid-cols-6">
         {[
           { label: "Queued", value: totals?.queued ?? 0 },
           { label: "Sent", value: totals?.sent ?? 0 },
@@ -607,14 +605,11 @@ export default function CampaignsPage() {
           { label: "Bounced", value: totals?.bounced ?? 0 },
           { label: "Failed", value: totals?.failed ?? 0 },
         ].map((stat) => (
-          <div
-            key={stat.label}
-            className="rounded-lg border border-gray-200 bg-white px-3.5 py-2.5 dark:border-neutral-800 dark:bg-neutral-900"
-          >
-            <p className="text-[11px] text-gray-500 dark:text-gray-400">
+          <div key={stat.label} className="px-3.5 py-3">
+            <p className="text-[10.5px] font-semibold uppercase tracking-[0.07em] text-muted-foreground">
               {stat.label}
             </p>
-            <p className="text-xl font-semibold tabular-nums text-gray-900 dark:text-gray-100">
+            <p className="mt-0.5 text-[20px] font-semibold leading-7 tabular-nums text-foreground">
               {stat.value}
             </p>
           </div>
@@ -622,22 +617,22 @@ export default function CampaignsPage() {
       </div>
 
       {/* Tabs */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-200 dark:border-neutral-800">
-        <div className="flex items-center gap-1">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="inline-flex rounded-lg border border-border bg-muted/50 p-0.5">
           {[
             { id: "dashboard" as TabId, label: `Campaigns (${summary?.campaigns.length ?? 0})` },
-            { id: "new" as TabId, label: "New Campaign" },
-            { id: "suppression" as TabId, label: `Suppression List (${summary?.suppressionCount ?? 0})` },
+            { id: "new" as TabId, label: "New campaign" },
+            { id: "suppression" as TabId, label: `Suppression (${summary?.suppressionCount ?? 0})` },
           ].map((item) => (
             <button
               key={item.id}
               type="button"
               onClick={() => setTab(item.id)}
               className={cn(
-                "px-3 py-2 text-xs font-medium border-b-2 -mb-px transition-colors cursor-pointer",
+                "rounded-md px-2.5 py-1.5 text-[12px] font-medium transition-colors cursor-pointer",
                 tab === item.id
-                  ? "border-indigo-600 text-indigo-600 dark:text-indigo-400"
-                  : "border-transparent text-gray-500 hover:text-gray-900 dark:text-gray-400"
+                  ? "bg-card text-foreground shadow-card ring-1 ring-border"
+                  : "text-muted-foreground hover:text-foreground"
               )}
             >
               {item.label}
@@ -646,7 +641,7 @@ export default function CampaignsPage() {
         </div>
 
         {tab === "dashboard" && (
-          <div className="flex items-center gap-2 pb-1.5">
+          <div className="flex items-center gap-2">
             <Button
               size="sm"
               variant="outline"
@@ -658,8 +653,9 @@ export default function CampaignsPage() {
                   "h-3.5 w-3.5",
                   checkRepliesMutation.isPending && "animate-spin"
                 )}
+                strokeWidth={1.8}
               />
-              Check Replies (IMAP)
+              Check replies
             </Button>
             <Button
               size="sm"
@@ -669,9 +665,9 @@ export default function CampaignsPage() {
               {processQueueMutation.isPending ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
               ) : (
-                <Send className="h-3.5 w-3.5" />
+                <Send className="h-3.5 w-3.5" strokeWidth={1.8} />
               )}
-              Process Queue Batch
+              Process queue
             </Button>
           </div>
         )}
@@ -682,18 +678,18 @@ export default function CampaignsPage() {
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
           <div className="space-y-2 lg:col-span-4">
             {summaryLoading ? (
-              <div className="rounded-lg border border-gray-200 bg-white p-6 text-center text-xs text-gray-500 dark:border-neutral-800 dark:bg-neutral-900">
+              <div className="rounded-xl border border-border bg-card shadow-card p-6 text-center text-xs text-muted-foreground">
                 Loading campaigns...
               </div>
             ) : summaryError ? (
-              <div className="rounded-lg border border-red-200 bg-white p-4 text-xs text-red-600 dark:border-red-900 dark:bg-neutral-900">
+              <div className="rounded-xl border border-destructive/30 bg-card shadow-card p-4 text-xs text-red-600">
                 Could not load campaigns.{" "}
                 <button type="button" onClick={() => refetchSummary()} className="underline">
                   Retry
                 </button>
               </div>
             ) : (summary?.campaigns.length ?? 0) === 0 ? (
-              <div className="rounded-lg border border-gray-200 bg-white p-6 text-center text-xs text-gray-500 space-y-2 dark:border-neutral-800 dark:bg-neutral-900">
+              <div className="rounded-xl border border-border bg-card shadow-card p-6 text-center text-xs text-muted-foreground space-y-2">
                 <p>No email campaigns yet.</p>
                 <Button size="sm" onClick={() => setTab("new")}>
                   Create your first campaign
@@ -715,27 +711,51 @@ export default function CampaignsPage() {
                     key={camp.id}
                     onClick={() => setSelectedCampaignId(camp.id)}
                     className={cn(
-                      "cursor-pointer rounded-lg border p-3.5 space-y-2 transition-colors",
+                      "cursor-pointer space-y-2.5 rounded-xl border p-3.5 transition-all",
                       selected
-                        ? "border-indigo-600 bg-white dark:bg-neutral-900"
-                        : "border-gray-200 bg-white hover:border-gray-300 dark:border-neutral-800 dark:bg-neutral-900"
+                        ? "border-brand/40 bg-brand-soft/30 ring-1 ring-brand/20"
+                        : "border-border bg-card shadow-card hover:border-foreground/15"
                     )}
                   >
                     <div className="flex items-start justify-between gap-2">
-                      <p className="font-semibold text-gray-900 dark:text-gray-100 truncate">
+                      <p className="truncate text-[13px] font-semibold text-foreground">
                         {camp.name}
                       </p>
-                      <span className="rounded bg-gray-100 px-1.5 py-0.5 text-[10px] font-medium uppercase text-gray-600 dark:bg-neutral-800 dark:text-gray-300">
+                      <Badge
+                        variant="outline"
+                        className="shrink-0 px-1.5 py-0 text-[10px] font-medium uppercase tracking-[0.04em]"
+                      >
                         {camp.status}
-                      </span>
+                      </Badge>
                     </div>
-                    <p className="truncate text-[11px] text-gray-500">{camp.subject}</p>
-                    <div className="flex flex-wrap gap-2 text-[11px] text-gray-600 dark:text-gray-400">
-                      <span>Queued: {c.queued}</span>
-                      <span>Sent: {c.sent}</span>
-                      <span>Replied: {c.replied}</span>
-                      <span>Bounced: {c.bounced}</span>
-                      <span>Failed: {c.failed}</span>
+                    <p className="truncate text-[11.5px] text-muted-foreground">
+                      {camp.subject}
+                    </p>
+                    <div className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] tabular-nums text-muted-foreground">
+                      <span>
+                        Queued{" "}
+                        <span className="font-medium text-foreground">
+                          {c.queued}
+                        </span>
+                      </span>
+                      <span>
+                        Sent{" "}
+                        <span className="font-medium text-foreground">
+                          {c.sent}
+                        </span>
+                      </span>
+                      <span>
+                        Replied{" "}
+                        <span className="font-medium text-foreground">
+                          {c.replied}
+                        </span>
+                      </span>
+                      <span>
+                        Bounced{" "}
+                        <span className="font-medium text-foreground">
+                          {c.bounced}
+                        </span>
+                      </span>
                     </div>
                     <div className="flex items-center gap-2 pt-1">
                       {camp.status !== "completed" && (
@@ -779,33 +799,44 @@ export default function CampaignsPage() {
                 );
               })
             )}
+            {!summaryLoading && (summary?.campaigns.length ?? 0) > 0 ? (
+              <div className="rounded-xl border border-dashed border-border bg-muted/20 p-3.5 text-[11.5px] leading-5 text-muted-foreground">
+                <p className="font-medium text-foreground">How sending works</p>
+                <p className="mt-1">
+                  Queued emails go out in batches under your daily cap. A reply
+                  stops every remaining follow-up for that lead automatically.
+                </p>
+              </div>
+            ) : null}
           </div>
 
           <div className="lg:col-span-8">
-            <div className="overflow-hidden rounded-lg border border-gray-200 bg-white dark:border-neutral-800 dark:bg-neutral-900">
-              <div className="flex items-center justify-between border-b border-gray-200 px-4 py-3 text-xs dark:border-neutral-800">
-                <span className="font-semibold text-gray-900 dark:text-gray-100">
+            <div className="overflow-hidden rounded-xl border border-border bg-card shadow-card">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3">
+                <span className="text-[12.5px] font-semibold text-foreground">
                   {campaignDetail?.campaign.name || "Select a campaign"}
                 </span>
                 {campaignDetail?.campaign && (
-                  <span className="text-gray-500">
-                    Delay: {campaignDetail.campaign.delaySeconds}s · Cap: {campaignDetail.campaign.dailyCap}/day · Follow-ups: {campaignDetail.campaign.followUps.length}
+                  <span className="text-[11px] tabular-nums text-muted-foreground">
+                    Delay {campaignDetail.campaign.delaySeconds}s · Cap{" "}
+                    {campaignDetail.campaign.dailyCap}/day ·{" "}
+                    {campaignDetail.campaign.followUps.length} follow-ups
                   </span>
                 )}
               </div>
 
               {detailLoading ? (
-                <div className="p-6 text-center text-xs text-gray-500">
+                <div className="p-6 text-center text-xs text-muted-foreground">
                   Loading email queue...
                 </div>
               ) : !campaignDetail?.emails?.length ? (
-                <div className="p-6 text-center text-xs text-gray-500">
+                <div className="p-6 text-center text-xs text-muted-foreground">
                   No email jobs to display.
                 </div>
               ) : (
                 <div className="max-h-[520px] overflow-auto">
                   <table className="w-full text-left text-xs">
-                    <thead className="border-b border-gray-100 bg-gray-50 text-[11px] text-gray-500 dark:border-neutral-800 dark:bg-neutral-950">
+                    <thead className="border-b border-border bg-muted/50 text-[11px] text-muted-foreground">
                       <tr>
                         <th className="px-3 py-2">Lead</th>
                         <th className="px-3 py-2">Step</th>
@@ -814,16 +845,16 @@ export default function CampaignsPage() {
                         <th className="px-3 py-2 text-right">Action</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-gray-100 dark:divide-neutral-800">
+                    <tbody className="divide-y divide-border">
                       {campaignDetail.emails.map((em) => (
                         <tr key={em.id}>
                           <td className="px-3 py-2">
-                            <p className="font-medium text-gray-900 dark:text-gray-100">
+                            <p className="font-medium text-foreground">
                               {em.leadName}
                             </p>
-                            <p className="text-[11px] text-gray-500">{em.toEmail}</p>
+                            <p className="text-[11px] text-muted-foreground">{em.toEmail}</p>
                           </td>
-                          <td className="px-3 py-2 text-gray-600 dark:text-gray-300">
+                          <td className="px-3 py-2 text-muted-foreground">
                             {em.step === 0 ? "Initial" : `Follow-up #${em.step}`}
                           </td>
                           <td className="px-3 py-2">
@@ -836,12 +867,12 @@ export default function CampaignsPage() {
                               {em.status}
                             </span>
                             {em.openedAt && (
-                              <span className="ml-1.5 text-[10px] text-indigo-600 dark:text-indigo-400">
+                              <span className="ml-1.5 text-[10px] text-brand">
                                 Opened
                               </span>
                             )}
                           </td>
-                          <td className="px-3 py-2 max-w-[220px] truncate text-[11px] text-gray-500">
+                          <td className="px-3 py-2 max-w-[220px] truncate text-[11px] text-muted-foreground">
                             {em.lastError ||
                               (em.sentAt
                                 ? `Sent ${new Date(em.sentAt).toLocaleString()}`
@@ -857,7 +888,7 @@ export default function CampaignsPage() {
                                     emailId: em.id,
                                   })
                                 }
-                                className="text-[11px] font-medium text-indigo-600 hover:underline dark:text-indigo-400 cursor-pointer"
+                                className="text-[11px] font-medium text-brand hover:underline cursor-pointer"
                               >
                                 Mark replied
                               </button>
@@ -877,9 +908,9 @@ export default function CampaignsPage() {
       {/* TAB 2: NEW CAMPAIGN */}
       {tab === "new" && (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-          <div className="space-y-4 rounded-[8px] border border-gray-200 bg-white p-5 lg:col-span-6 dark:border-neutral-800 dark:bg-neutral-900">
+          <div className="space-y-4 rounded-xl border border-border bg-card shadow-card p-5 lg:col-span-6">
             <div className="space-y-1.5">
-              <label className="block text-xs font-medium text-gray-600 dark:text-gray-300">
+              <label className="block text-xs font-medium text-muted-foreground">
                 Campaign name
               </label>
               <Input
@@ -889,7 +920,7 @@ export default function CampaignsPage() {
               />
             </div>
 
-            <div className="space-y-2 border-t border-gray-100 pt-3 dark:border-neutral-800">
+            <div className="space-y-2 border-t border-border pt-3">
               <Button
                 type="button"
                 variant="outline"
@@ -910,14 +941,14 @@ export default function CampaignsPage() {
                   ? "Generating drafts..."
                   : `Generate campaign drafts for ${selectedRecipients.length} leads`}
               </Button>
-              <p className="text-[11px] text-gray-500 dark:text-gray-400">
+              <p className="text-[11px] text-muted-foreground">
                 Uses your saved business details and selected leads. Contact details are not included in the generation request. Review and edit the drafts below; no email is sent until you choose Queue Campaign.
               </p>
             </div>
 
-            <div className="grid grid-cols-2 gap-3 border-t border-gray-100 pt-3 dark:border-neutral-800">
+            <div className="grid grid-cols-2 gap-3 border-t border-border pt-3">
               <div className="space-y-1">
-                <label className="block text-xs font-medium text-gray-500">
+                <label className="block text-xs font-medium text-muted-foreground">
                   Lead status
                 </label>
                 <Select
@@ -932,7 +963,7 @@ export default function CampaignsPage() {
                 </Select>
               </div>
               <div className="space-y-1">
-                <label className="block text-xs font-medium text-gray-500">
+                <label className="block text-xs font-medium text-muted-foreground">
                   Min score
                 </label>
                 <Select
@@ -946,9 +977,9 @@ export default function CampaignsPage() {
               </div>
             </div>
 
-            <div className="space-y-1.5 border-t border-gray-100 pt-3 dark:border-neutral-800">
+            <div className="space-y-1.5 border-t border-border pt-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <label className="block text-xs font-medium text-gray-600 dark:text-gray-300">
+                <label className="block text-xs font-medium text-muted-foreground">
                   Subject
                 </label>
                 <div className="flex flex-wrap gap-1 text-[11px]">
@@ -958,7 +989,7 @@ export default function CampaignsPage() {
                         key={tok}
                         type="button"
                         onClick={() => insertToken(tok)}
-                        className="rounded border border-gray-200 bg-gray-50 px-1.5 py-0.5 text-gray-600 hover:bg-gray-100 dark:border-neutral-800 dark:bg-neutral-950 dark:text-gray-300 cursor-pointer"
+                        className="rounded border border-border bg-muted/50 px-1.5 py-0.5 text-muted-foreground hover:bg-muted cursor-pointer"
                       >
                         {tok}
                       </button>
@@ -973,12 +1004,12 @@ export default function CampaignsPage() {
             </div>
 
             <div className="space-y-2">
-              <label className="flex items-center gap-2 text-xs font-medium text-gray-700 dark:text-gray-300 cursor-pointer">
+              <label className="flex items-center gap-2 text-xs font-medium text-foreground cursor-pointer">
                 <input
                   type="checkbox"
                   checked={useAiPitch}
                   onChange={(e) => setUseAiPitch(e.target.checked)}
-                  className="h-3.5 w-3.5 accent-indigo-600"
+                  className="h-3.5 w-3.5 accent-brand"
                 />
                 Prefer each lead&apos;s personalized AI email/pitch when available
               </label>
@@ -990,24 +1021,24 @@ export default function CampaignsPage() {
                 placeholder="Write email body with {{first_name}}, {{company}}, {{unsubscribe_url}}..."
                 className="text-xs"
               />
-              <p className="text-[11px] text-gray-500">
+              <p className="text-[11px] text-muted-foreground">
                 An unsubscribe link and open-tracking pixel are automatically included if not manually placed with <code>{"{{unsubscribe_url}}"}</code>.
               </p>
             </div>
 
             {/* Follow-up sequences */}
-            <div className="space-y-3 border-t border-gray-100 pt-3 dark:border-neutral-800">
-              <p className="text-xs font-semibold text-gray-800 dark:text-gray-200">
+            <div className="space-y-3 border-t border-border pt-3">
+              <p className="text-xs font-semibold text-foreground">
                 Automated Follow-Up Sequences (stop automatically on reply)
               </p>
 
-              <div className="space-y-2 rounded-lg border border-gray-100 p-3 dark:border-neutral-800">
+              <div className="space-y-2 rounded-lg border border-border p-3">
                 <label className="flex items-center gap-2 text-xs font-medium cursor-pointer">
                   <input
                     type="checkbox"
                     checked={enableDay3}
                     onChange={(e) => setEnableDay3(e.target.checked)}
-                    className="h-3.5 w-3.5 accent-indigo-600"
+                    className="h-3.5 w-3.5 accent-brand"
                   />
                   Day 3 Follow-up
                 </label>
@@ -1028,13 +1059,13 @@ export default function CampaignsPage() {
                 )}
               </div>
 
-              <div className="space-y-2 rounded-lg border border-gray-100 p-3 dark:border-neutral-800">
+              <div className="space-y-2 rounded-lg border border-border p-3">
                 <label className="flex items-center gap-2 text-xs font-medium cursor-pointer">
                   <input
                     type="checkbox"
                     checked={enableDay7}
                     onChange={(e) => setEnableDay7(e.target.checked)}
-                    className="h-3.5 w-3.5 accent-indigo-600"
+                    className="h-3.5 w-3.5 accent-brand"
                   />
                   Day 7 Follow-up
                 </label>
@@ -1057,9 +1088,9 @@ export default function CampaignsPage() {
             </div>
 
             {/* Rate limits */}
-            <div className="grid grid-cols-2 gap-3 border-t border-gray-100 pt-3 dark:border-neutral-800">
+            <div className="grid grid-cols-2 gap-3 border-t border-border pt-3">
               <div>
-                <label className="block text-[11px] text-gray-500 mb-1">
+                <label className="block text-[11px] text-muted-foreground mb-1">
                   Delay between sends (sec)
                 </label>
                 <Input
@@ -1072,7 +1103,7 @@ export default function CampaignsPage() {
                 />
               </div>
               <div>
-                <label className="block text-[11px] text-gray-500 mb-1">
+                <label className="block text-[11px] text-muted-foreground mb-1">
                   Daily cap (max/day)
                 </label>
                 <Input
@@ -1105,8 +1136,8 @@ export default function CampaignsPage() {
 
           {/* Right: Recipient Selection + Preview */}
           <div className="space-y-4 lg:col-span-6">
-            <div className="overflow-hidden rounded-[8px] border border-gray-200 bg-white dark:border-neutral-800 dark:bg-neutral-900">
-              <div className="flex items-center justify-between border-b border-gray-200 px-4 py-2.5 text-xs dark:border-neutral-800">
+            <div className="overflow-hidden rounded-xl border border-border bg-card shadow-card">
+              <div className="flex items-center justify-between border-b border-border px-4 py-2.5 text-xs">
                 <span className="font-medium">
                   Eligible Recipients ({selectedRecipients.length} / {filteredRecipients.length})
                 </span>
@@ -1120,7 +1151,7 @@ export default function CampaignsPage() {
                           : new Set()
                       )
                     }
-                    className="text-indigo-600 hover:underline dark:text-indigo-400 cursor-pointer"
+                    className="text-brand hover:underline cursor-pointer"
                   >
                     {excludedIds.size === 0 ? "Deselect all" : "Select all"}
                   </button>
@@ -1128,15 +1159,15 @@ export default function CampaignsPage() {
               </div>
 
               {leadsLoading ? (
-                <div className="p-6 text-center text-xs text-gray-500">
+                <div className="p-6 text-center text-xs text-muted-foreground">
                   Loading leads with email...
                 </div>
               ) : filteredRecipients.length === 0 ? (
-                <div className="p-6 text-center text-xs text-gray-500">
+                <div className="p-6 text-center text-xs text-muted-foreground">
                   No leads with email match this filter.
                 </div>
               ) : (
-                <div className="max-h-[300px] divide-y divide-gray-100 overflow-y-auto dark:divide-neutral-800">
+                <div className="max-h-[300px] divide-y divide-border overflow-y-auto">
                   {filteredRecipients.map((lead) => {
                     const isSuppressed = suppressedSet.has(
                       (lead.email || "").toLowerCase()
@@ -1149,8 +1180,8 @@ export default function CampaignsPage() {
                         className={cn(
                           "flex cursor-pointer items-center justify-between gap-3 px-4 py-2 text-xs",
                           previewLead?.id === lead.id
-                            ? "bg-gray-50 dark:bg-neutral-800/60"
-                            : "hover:bg-gray-50/70 dark:hover:bg-neutral-800/30"
+                            ? "bg-muted/50 "
+                            : "hover:bg-muted/40 "
                         )}
                       >
                         <div className="flex min-w-0 items-center gap-2.5">
@@ -1167,7 +1198,7 @@ export default function CampaignsPage() {
                                 return next;
                               });
                             }}
-                            className="h-3.5 w-3.5 accent-indigo-600"
+                            className="h-3.5 w-3.5 accent-brand"
                           />
                           <div className="min-w-0">
                             <div className="flex items-center gap-2">
@@ -1176,7 +1207,7 @@ export default function CampaignsPage() {
                               </span>
                               <ScoreBadge score={lead.score} />
                             </div>
-                            <p className="truncate text-[11px] text-gray-500">
+                            <p className="truncate text-[11px] text-muted-foreground">
                               {lead.email}
                             </p>
                           </div>
@@ -1194,15 +1225,15 @@ export default function CampaignsPage() {
             </div>
 
             {previewLead && (
-              <div className="rounded-[8px] border border-gray-200 bg-white p-4 text-xs dark:border-neutral-800 dark:bg-neutral-900 space-y-2">
-                <div className="flex items-center justify-between border-b border-gray-100 pb-2 dark:border-neutral-800">
-                  <span className="flex items-center gap-1.5 font-medium text-gray-700 dark:text-gray-300">
-                    <Mail className="h-3.5 w-3.5 text-gray-400" />
+              <div className="rounded-xl border border-border bg-card shadow-card p-4 text-xs space-y-2">
+                <div className="flex items-center justify-between border-b border-border pb-2">
+                  <span className="flex items-center gap-1.5 font-medium text-foreground">
+                    <Mail className="h-3.5 w-3.5 text-muted-foreground/60" />
                     Preview for {previewLead.name}
                   </span>
-                  <span className="text-[11px] text-gray-400">{previewLead.email}</span>
+                  <span className="text-[11px] text-muted-foreground/60">{previewLead.email}</span>
                 </div>
-                <p className="font-medium text-gray-900 dark:text-gray-100">
+                <p className="font-medium text-foreground">
                   Subject:{" "}
                   {previewRender(
                     subject,
@@ -1210,7 +1241,7 @@ export default function CampaignsPage() {
                     smtpStatus?.fromName || "Your Name"
                   )}
                 </p>
-                <p className="whitespace-pre-wrap text-gray-600 dark:text-gray-300">
+                <p className="whitespace-pre-wrap text-muted-foreground">
                   {previewRender(
                     useAiPitch
                       ? previewLead.messages?.email?.body ||
@@ -1229,11 +1260,11 @@ export default function CampaignsPage() {
 
       {/* TAB 3: SUPPRESSION LIST */}
       {tab === "suppression" && (
-        <div className="space-y-4 rounded-[8px] border border-gray-200 bg-white p-5 dark:border-neutral-800 dark:bg-neutral-900">
+        <div className="space-y-4 rounded-xl border border-border bg-card shadow-card p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className="text-sm font-semibold">Suppression List</h2>
-              <p className="text-xs text-gray-500">
+              <h2 className="text-[13.5px] font-semibold tracking-[-0.01em]">Suppression list</h2>
+              <p className="text-xs text-muted-foreground">
                 Unsubscribed, bounced, and blocked emails are automatically skipped from all campaigns and follow-ups.
               </p>
             </div>
@@ -1264,23 +1295,23 @@ export default function CampaignsPage() {
           </div>
 
           {supLoading ? (
-            <p className="text-xs text-gray-500">Loading suppression list...</p>
+            <p className="text-xs text-muted-foreground">Loading suppression list...</p>
           ) : !suppressionData?.entries?.length ? (
-            <div className="py-6 text-center text-xs text-gray-500">
+            <div className="py-6 text-center text-xs text-muted-foreground">
               No suppressed addresses yet. Unsubscribes and bounces appear here automatically.
             </div>
           ) : (
-            <div className="divide-y divide-gray-100 dark:divide-neutral-800">
+            <div className="divide-y divide-border">
               {suppressionData.entries.map((entry) => (
                 <div
                   key={entry.id}
                   className="flex items-center justify-between py-2 text-xs"
                 >
                   <div className="flex items-center gap-3">
-                    <span className="font-medium text-gray-900 dark:text-gray-100">
+                    <span className="font-medium text-foreground">
                       {entry.email}
                     </span>
-                    <span className="rounded bg-gray-100 px-1.5 py-0.5 text-[10px] font-medium uppercase text-gray-600 dark:bg-neutral-800 dark:text-gray-300">
+                    <span className="rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium uppercase text-muted-foreground">
                       {entry.reason}
                     </span>
                   </div>
@@ -1288,7 +1319,7 @@ export default function CampaignsPage() {
                     type="button"
                     onClick={() => removeSuppressionMutation.mutate(entry.id)}
                     aria-label={`Remove ${entry.email}`}
-                    className="text-gray-400 hover:text-red-600 cursor-pointer"
+                    className="text-muted-foreground/60 hover:text-red-600 cursor-pointer"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>

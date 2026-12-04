@@ -3,10 +3,11 @@
 import * as React from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   BarChart3,
   Bookmark,
+  ChevronDown,
   Columns3,
   FileSpreadsheet,
   Inbox,
@@ -21,34 +22,83 @@ import {
   Settings,
   Sparkles,
   Users,
-  X,
 } from "lucide-react";
-import { useQueryClient } from "@tanstack/react-query";
 import { getOverview, getPendingLeads } from "@/lib/api";
 import { FEATURE_AUTOPILOT, FEATURE_REVIEW_BEFORE_SAVE } from "@/lib/config";
 import { useLeadsStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { PendingReviewModal } from "@/components/pending-review-modal";
-import { useToast } from "@/components/providers";
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 
-const MAIN_NAV_ITEMS = [
-  { href: "/", label: "Overview", icon: LayoutGrid },
-  { href: "/demo", label: "Demo", icon: Sparkles },
-  { href: "/leads", label: "Leads", icon: Users },
-  ...(FEATURE_REVIEW_BEFORE_SAVE
-    ? [{ href: "/review", label: "Review", icon: Inbox }]
-    : []),
-  { href: "/pipeline", label: "Pipeline", icon: Columns3 },
-  { href: "/search", label: "Search", icon: Search },
-  ...(FEATURE_AUTOPILOT
-    ? [{ href: "/autopilot", label: "Autopilot", icon: Repeat }]
-    : []),
-  { href: "/campaigns", label: "Campaigns", icon: Mail },
-  { href: "/analytics", label: "Analytics", icon: BarChart3 },
-  { href: "/saved", label: "Saved lists", icon: Bookmark },
-  { href: "/database", label: "Import/Export", icon: FileSpreadsheet },
+type NavItem = {
+  href: string;
+  label: string;
+  icon: React.ComponentType<{ className?: string; strokeWidth?: number }>;
+  badge?: "leads" | "review";
+};
+
+type NavGroup = {
+  label: string;
+  items: NavItem[];
+};
+
+const NAV_GROUPS: NavGroup[] = [
+  {
+    label: "Workspace",
+    items: [
+      { href: "/", label: "Overview", icon: LayoutGrid },
+      { href: "/leads", label: "Leads", icon: Users, badge: "leads" },
+      { href: "/pipeline", label: "Pipeline", icon: Columns3 },
+      ...(FEATURE_REVIEW_BEFORE_SAVE
+        ? [{ href: "/review", label: "Review", icon: Inbox, badge: "review" as const }]
+        : []),
+      { href: "/saved", label: "Saved lists", icon: Bookmark },
+    ],
+  },
+  {
+    label: "Acquire",
+    items: [
+      { href: "/search", label: "Find leads", icon: Search },
+      ...(FEATURE_AUTOPILOT
+        ? [{ href: "/autopilot", label: "Autopilot", icon: Repeat }]
+        : []),
+      { href: "/demo", label: "Product demo", icon: Sparkles },
+    ],
+  },
+  {
+    label: "Engage",
+    items: [
+      { href: "/campaigns", label: "Campaigns", icon: Mail },
+      { href: "/analytics", label: "Analytics", icon: BarChart3 },
+    ],
+  },
+  {
+    label: "Data",
+    items: [{ href: "/database", label: "Import / export", icon: FileSpreadsheet }],
+  },
 ];
+
+const SETTINGS_NAV_ITEM: NavItem = {
+  href: "/settings",
+  label: "Settings",
+  icon: Settings,
+};
 
 const PUBLIC_SHELL_PATHS = new Set([
   "/login",
@@ -57,8 +107,6 @@ const PUBLIC_SHELL_PATHS = new Set([
   "/reset-password",
   "/unsubscribe",
 ]);
-
-const SETTINGS_NAV_ITEM = { href: "/settings", label: "Settings", icon: Settings };
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -74,7 +122,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     setSearch,
     openReviewModal,
   } = useLeadsStore();
-  const { notify } = useToast();
 
   const { data: meData } = useQuery<{
     user: { id: string; email: string; name: string; company?: string } | null;
@@ -121,19 +168,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   const pendingCount = pendingData?.total ?? 0;
   const leadsTotalCount = overviewData?.stats?.total ?? 0;
-  const initialToastShownRef = React.useRef(false);
-
-  React.useEffect(() => {
-    if (!FEATURE_REVIEW_BEFORE_SAVE) return;
-    if (initialToastShownRef.current) return;
-    if (pendingCount > 0) {
-      initialToastShownRef.current = true;
-      notify(`${pendingCount} leads found. Review`, "success", {
-        label: "Review",
-        onClick: () => openReviewModal(null),
-      });
-    }
-  }, [notify, openReviewModal, pendingCount]);
 
   const [mobileNavOpen, setMobileNavOpen] = React.useState(false);
   const searchInputRef = React.useRef<HTMLInputElement>(null);
@@ -149,6 +183,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
+
+  React.useEffect(() => {
+    setMobileNavOpen(false);
+  }, [pathname]);
 
   const handleGlobalSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -169,26 +207,119 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         .join("")
     : "NL";
 
+  const allItems = [
+    ...NAV_GROUPS.flatMap((g) => g.items),
+    SETTINGS_NAV_ITEM,
+  ];
+  const currentItem = [...allItems]
+    .sort((a, b) => b.href.length - a.href.length)
+    .find((item) =>
+      item.href === "/" ? pathname === "/" : pathname.startsWith(item.href)
+    );
+
+  const isActive = (href: string) =>
+    href === "/" ? pathname === "/" : pathname.startsWith(href);
+
+  const getBadge = (item: NavItem) => {
+    if (item.badge === "review") return pendingCount;
+    if (item.badge === "leads") return leadsTotalCount;
+    return 0;
+  };
+
+  const renderNav = (collapsed: boolean, onNavigate?: () => void) => (
+    <div className="flex-1 overflow-y-auto px-3 py-4 scrollbar-thin">
+      {NAV_GROUPS.map((group) => (
+        <div key={group.label} className="mb-5 last:mb-0">
+          {!collapsed && (
+            <p className="mb-1.5 px-2 text-[10px] font-semibold uppercase tracking-[0.1em] text-muted-foreground/80">
+              {group.label}
+            </p>
+          )}
+          <nav className="space-y-0.5">
+            {group.items.map((item) => {
+              const Icon = item.icon;
+              const active = isActive(item.href);
+              const count = getBadge(item);
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  onClick={onNavigate}
+                  title={collapsed ? item.label : undefined}
+                  className={cn(
+                    "group flex h-8 items-center gap-2.5 rounded-lg px-2 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40",
+                    active
+                      ? "bg-sidebar-accent text-sidebar-accent-foreground shadow-[0_1px_2px_rgba(28,25,23,0.05)] ring-1 ring-sidebar-border"
+                      : "text-sidebar-foreground hover:bg-sidebar-accent/70 hover:text-foreground",
+                    collapsed && "justify-center px-0"
+                  )}
+                >
+                  <Icon
+                    className={cn(
+                      "h-4 w-4 shrink-0",
+                      active
+                        ? "text-foreground"
+                        : "text-muted-foreground group-hover:text-foreground"
+                    )}
+                    strokeWidth={1.7}
+                  />
+                  {!collapsed && (
+                    <>
+                      <span className="truncate">{item.label}</span>
+                      {count > 0 && (
+                        <span
+                          className={cn(
+                            "ml-auto inline-flex min-w-[20px] items-center justify-center rounded-md px-1.5 py-0.5 text-[10.5px] font-semibold tabular-nums",
+                            item.badge === "review"
+                              ? "bg-brand-soft text-brand"
+                              : "bg-muted text-muted-foreground"
+                          )}
+                        >
+                          {count}
+                        </span>
+                      )}
+                    </>
+                  )}
+                  {collapsed && count > 0 && (
+                    <span className="absolute right-1 top-1 h-1.5 w-1.5 rounded-full bg-brand" />
+                  )}
+                </Link>
+              );
+            })}
+          </nav>
+        </div>
+      ))}
+    </div>
+  );
+
   return (
-    <div className="min-h-dvh flex bg-gray-50 text-gray-900 dark:bg-neutral-950 dark:text-gray-100">
-      {/* Desktop Left Sidebar */}
+    <div className="flex min-h-dvh bg-background text-foreground">
+      {/* Desktop sidebar */}
       <aside
         aria-label="Sidebar navigation"
         className={cn(
-          "hidden md:flex flex-col shrink-0 border-r border-gray-200 bg-white dark:border-neutral-800 dark:bg-neutral-900 transition-[width] duration-150",
-          sidebarCollapsed ? "w-14" : "w-[240px]"
+          "sticky top-0 hidden h-dvh shrink-0 flex-col border-r border-sidebar-border bg-sidebar transition-[width] duration-200 md:flex",
+          sidebarCollapsed ? "w-[64px]" : "w-[248px]"
         )}
       >
-        <div className="flex h-14 items-center justify-between border-b border-gray-200 px-3 dark:border-neutral-800">
+        <div
+          className={cn(
+            "flex h-14 shrink-0 items-center border-b border-sidebar-border px-3",
+            sidebarCollapsed ? "justify-center" : "justify-between"
+          )}
+        >
           {!sidebarCollapsed && (
             <Link
               href="/"
-              className="flex min-w-0 items-center gap-2 rounded-[8px] px-1.5 py-1 text-sm font-semibold tracking-tight text-gray-900 hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 dark:text-gray-100 dark:hover:bg-neutral-800"
+              className="flex min-w-0 items-center gap-2.5 rounded-lg px-1 py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
             >
-              <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-[6px] bg-indigo-600 text-[11px] font-semibold text-white">
+              <span className="relative flex h-7 w-7 shrink-0 items-center justify-center rounded-[8px] bg-foreground text-[12px] font-semibold text-background">
                 N
+                <span className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full border-2 border-sidebar bg-brand" />
               </span>
-              <span className="truncate">NicheLeads</span>
+              <span className="truncate text-[14px] font-semibold tracking-[-0.02em] text-foreground">
+                NicheLeads
+              </span>
             </Link>
           )}
           <button
@@ -196,235 +327,184 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             onClick={toggleSidebar}
             aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
             title={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-            className="inline-flex h-8 w-8 items-center justify-center rounded-[8px] text-gray-500 hover:bg-gray-100 hover:text-gray-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 dark:text-gray-400 dark:hover:bg-neutral-800 dark:hover:text-gray-200 cursor-pointer"
+            className="inline-flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 cursor-pointer"
           >
             {sidebarCollapsed ? (
-              <PanelLeftOpen className="h-4 w-4" strokeWidth={1.5} />
+              <PanelLeftOpen className="h-4 w-4" strokeWidth={1.7} />
             ) : (
-              <PanelLeftClose className="h-4 w-4" strokeWidth={1.5} />
+              <PanelLeftClose className="h-4 w-4" strokeWidth={1.7} />
             )}
           </button>
         </div>
 
-        <nav className="flex-1 space-y-1 p-2">
-          {MAIN_NAV_ITEMS.map((item) => {
-            const Icon = item.icon;
-            const active =
-              item.href === "/"
-                ? pathname === "/"
-                : pathname.startsWith(item.href);
-            const badgeCount =
-              item.href === "/review"
-                ? pendingCount
-                : item.href === "/leads"
-                  ? leadsTotalCount
-                  : 0;
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                title={sidebarCollapsed ? item.label : undefined}
-                className={cn(
-                  "flex h-9 items-center gap-2.5 rounded-[8px] px-2.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600",
-                  active
-                    ? "bg-gray-100 text-gray-900 dark:bg-neutral-800 dark:text-gray-100"
-                    : "text-gray-600 hover:bg-gray-50 hover:text-gray-900 dark:text-gray-400 dark:hover:bg-neutral-800/60 dark:hover:text-gray-100",
-                  sidebarCollapsed && "justify-center px-0"
-                )}
-              >
-                <Icon
-                  className={cn(
-                    "h-4 w-4 shrink-0",
-                    active
-                      ? "text-gray-900 dark:text-gray-100"
-                      : "text-gray-500 dark:text-gray-400"
-                  )}
-                  strokeWidth={1.5}
-                />
-                {!sidebarCollapsed && (
-                  <span className="flex flex-1 items-center justify-between gap-2">
-                    <span>{item.label}</span>
-                    {badgeCount > 0 && (
-                      <span className="inline-flex min-w-[20px] items-center justify-center rounded-full bg-gray-100 px-1.5 py-0.5 text-[11px] font-medium tabular-nums text-gray-600 dark:bg-neutral-800 dark:text-gray-300">
-                        {badgeCount}
-                      </span>
-                    )}
-                  </span>
-                )}
-              </Link>
-            );
-          })}
-        </nav>
+        {renderNav(sidebarCollapsed)}
 
-        <div className="border-t border-gray-200 p-2 dark:border-neutral-800">
-          {(() => {
-            const Icon = SETTINGS_NAV_ITEM.icon;
-            const active = pathname.startsWith(SETTINGS_NAV_ITEM.href);
-            return (
-              <Link
-                href={SETTINGS_NAV_ITEM.href}
-                title={sidebarCollapsed ? SETTINGS_NAV_ITEM.label : undefined}
-                className={cn(
-                  "flex h-9 items-center gap-2.5 rounded-[8px] px-2.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600",
-                  active
-                    ? "bg-gray-100 text-gray-900 dark:bg-neutral-800 dark:text-gray-100"
-                    : "text-gray-600 hover:bg-gray-50 hover:text-gray-900 dark:text-gray-400 dark:hover:bg-neutral-800/60 dark:hover:text-gray-100",
-                  sidebarCollapsed && "justify-center px-0"
-                )}
-              >
-                <Icon
-                  className={cn(
-                    "h-4 w-4 shrink-0",
-                    active
-                      ? "text-gray-900 dark:text-gray-100"
-                      : "text-gray-500 dark:text-gray-400"
-                  )}
-                  strokeWidth={1.5}
-                />
-                {!sidebarCollapsed && <span>{SETTINGS_NAV_ITEM.label}</span>}
-              </Link>
-            );
-          })()}
+        <div className="border-t border-sidebar-border p-3">
+          <Link
+            href={SETTINGS_NAV_ITEM.href}
+            title={sidebarCollapsed ? "Settings" : undefined}
+            className={cn(
+              "flex h-8 items-center gap-2.5 rounded-lg px-2 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40",
+              isActive(SETTINGS_NAV_ITEM.href)
+                ? "bg-sidebar-accent text-sidebar-accent-foreground shadow-[0_1px_2px_rgba(28,25,23,0.05)] ring-1 ring-sidebar-border"
+                : "text-sidebar-foreground hover:bg-sidebar-accent/70 hover:text-foreground",
+              sidebarCollapsed && "justify-center px-0"
+            )}
+          >
+            <Settings
+              className={cn(
+                "h-4 w-4 shrink-0",
+                isActive(SETTINGS_NAV_ITEM.href)
+                  ? "text-foreground"
+                  : "text-muted-foreground"
+              )}
+              strokeWidth={1.7}
+            />
+            {!sidebarCollapsed && <span>Settings</span>}
+          </Link>
         </div>
       </aside>
 
-      {/* Mobile Drawer Nav */}
-      {mobileNavOpen && (
-        <div className="fixed inset-0 z-40 flex md:hidden">
-          <div
-            className="fixed inset-0 bg-gray-900/30"
-            onClick={() => setMobileNavOpen(false)}
-          />
-          <aside className="relative z-50 flex w-[240px] flex-col border-r border-gray-200 bg-white dark:border-neutral-800 dark:bg-neutral-900">
-            <div className="flex h-14 items-center justify-between border-b border-gray-200 px-3 dark:border-neutral-800">
-              <span className="truncate text-sm font-semibold tracking-tight text-gray-900 dark:text-gray-100">
-                NicheLeads
+      {/* Mobile navigation */}
+      <Sheet open={mobileNavOpen} onOpenChange={setMobileNavOpen}>
+        <SheetContent side="left" className="w-[270px] bg-sidebar p-0">
+          <SheetHeader className="border-sidebar-border px-4">
+            <SheetTitle className="flex items-center gap-2.5 text-left">
+              <span className="relative flex h-7 w-7 shrink-0 items-center justify-center rounded-[8px] bg-foreground text-[12px] font-semibold text-background">
+                N
+                <span className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full border-2 border-sidebar bg-brand" />
               </span>
-              <button
-                type="button"
-                onClick={() => setMobileNavOpen(false)}
-                aria-label="Close navigation"
-                className="inline-flex h-11 w-11 items-center justify-center rounded-[8px] text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-neutral-800"
-              >
-                <X className="h-4 w-4" strokeWidth={1.5} />
-              </button>
-            </div>
-            <nav className="flex-1 space-y-1 p-2">
-              {MAIN_NAV_ITEMS.map((item) => {
-                const Icon = item.icon;
-                const active =
-                  item.href === "/"
-                    ? pathname === "/"
-                    : pathname.startsWith(item.href);
-                const badgeCount =
-                  item.href === "/review"
-                    ? pendingCount
-                    : item.href === "/leads"
-                      ? leadsTotalCount
-                      : 0;
-                return (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    onClick={() => setMobileNavOpen(false)}
-                    className={cn(
-                      "flex h-11 items-center gap-2.5 rounded-[8px] px-2.5 text-sm font-medium",
-                      active
-                        ? "bg-gray-100 text-gray-900 dark:bg-neutral-800 dark:text-gray-100"
-                        : "text-gray-600 hover:bg-gray-50 dark:text-gray-400"
-                    )}
-                  >
-                    <Icon className="h-4 w-4 shrink-0 text-gray-500" strokeWidth={1.5} />
-                    <span className="flex flex-1 items-center justify-between gap-2">
-                      <span>{item.label}</span>
-                      {badgeCount > 0 && (
-                        <span className="inline-flex min-w-[20px] items-center justify-center rounded-full bg-gray-100 px-1.5 py-0.5 text-[11px] font-medium tabular-nums text-gray-600 dark:bg-neutral-800 dark:text-gray-300">
-                          {badgeCount}
-                        </span>
-                      )}
-                    </span>
-                  </Link>
-                );
-              })}
-            </nav>
-            <div className="border-t border-gray-200 p-2 dark:border-neutral-800">
+              NicheLeads
+            </SheetTitle>
+          </SheetHeader>
+          <div className="flex flex-1 flex-col overflow-hidden">
+            {renderNav(false, () => setMobileNavOpen(false))}
+            <div className="border-t border-sidebar-border p-3">
               <Link
                 href={SETTINGS_NAV_ITEM.href}
-                onClick={() => setMobileNavOpen(false)}
-                className={cn(
-                  "flex h-11 items-center gap-2.5 rounded-[8px] px-2.5 text-sm font-medium",
-                  pathname.startsWith(SETTINGS_NAV_ITEM.href)
-                    ? "bg-gray-100 text-gray-900 dark:bg-neutral-800 dark:text-gray-100"
-                    : "text-gray-600 hover:bg-gray-50 dark:text-gray-400"
-                )}
+                className="flex h-9 items-center gap-2.5 rounded-lg px-2 text-[13px] font-medium text-sidebar-foreground hover:bg-sidebar-accent/70 hover:text-foreground"
               >
-                <Settings className="h-4 w-4 shrink-0 text-gray-500" strokeWidth={1.5} />
-                <span>Settings</span>
+                <Settings className="h-4 w-4 text-muted-foreground" strokeWidth={1.7} />
+                Settings
               </Link>
             </div>
-          </aside>
-        </div>
-      )}
+          </div>
+        </SheetContent>
+      </Sheet>
 
-      {/* Main Content Area */}
+      {/* Main column */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between gap-3 border-b border-gray-200 bg-white px-4 md:px-8 dark:border-neutral-800 dark:bg-neutral-900">
-          <div className="flex flex-1 items-center gap-2 max-w-md">
-            <button
-              type="button"
-              onClick={() => setMobileNavOpen(true)}
-              aria-label="Open navigation"
-              className="inline-flex md:hidden h-11 w-11 items-center justify-center rounded-[8px] border border-gray-200 text-gray-600 hover:bg-gray-50 dark:border-neutral-800 dark:text-gray-300"
-            >
-              <Menu className="h-4 w-4" strokeWidth={1.5} />
-            </button>
-            <form onSubmit={handleGlobalSearchSubmit} className="relative flex-1">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" strokeWidth={1.5} />
-              <input
-                ref={searchInputRef}
-                type="search"
-                aria-label="Global lead search"
-                placeholder="Search leads..."
-                value={filters.search ?? ""}
-                onChange={(e) => setSearch(e.target.value)}
-                className="h-9 w-full rounded-[8px] border border-gray-200 bg-gray-50 pl-9 pr-14 text-sm text-gray-900 placeholder:text-gray-400 focus-visible:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 dark:border-neutral-800 dark:bg-neutral-950 dark:text-gray-100 dark:placeholder:text-gray-500"
-              />
-              <kbd className="pointer-events-none absolute right-2.5 top-1/2 hidden -translate-y-1/2 rounded border border-gray-200 bg-white px-1.5 py-0.5 text-[11px] font-medium text-gray-400 sm:inline-block dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-500">
-                Cmd K
-              </kbd>
-            </form>
+        <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center gap-3 border-b border-border bg-background/85 px-4 backdrop-blur-md supports-[backdrop-filter]:bg-background/70 md:px-8">
+          <button
+            type="button"
+            onClick={() => setMobileNavOpen(true)}
+            aria-label="Open navigation"
+            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground md:hidden cursor-pointer"
+          >
+            <Menu className="h-4.5 w-4.5" strokeWidth={1.7} />
+          </button>
+
+          <div className="hidden min-w-0 items-center gap-1.5 text-[12px] text-muted-foreground lg:flex">
+            <span className="truncate">Workspace</span>
+            <span className="text-border">/</span>
+            <span className="truncate font-medium text-foreground">
+              {currentItem?.label ?? "Overview"}
+            </span>
           </div>
 
-          <div className="flex items-center gap-2">
-            {currentUser && (
-              <span className="hidden sm:inline-block max-w-[160px] truncate text-xs text-gray-500 dark:text-gray-400">
-                {currentUser.email}
-              </span>
+          <form
+            onSubmit={handleGlobalSearchSubmit}
+            className="relative ml-auto w-full max-w-[340px] flex-1 lg:ml-4"
+          >
+            <Search
+              className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground"
+              strokeWidth={1.8}
+            />
+            <input
+              ref={searchInputRef}
+              type="search"
+              aria-label="Global lead search"
+              placeholder="Search leads..."
+              value={filters.search ?? ""}
+              onChange={(e) => setSearch(e.target.value)}
+              className="h-8 w-full rounded-lg border border-border bg-card pl-8 pr-16 text-[12.5px] text-foreground shadow-[0_1px_1px_rgba(28,25,23,0.02)] placeholder:text-muted-foreground/70 focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25"
+            />
+            <kbd className="pointer-events-none absolute right-2 top-1/2 hidden -translate-y-1/2 items-center rounded border border-border bg-muted px-1.5 py-0.5 font-sans text-[10px] font-medium text-muted-foreground sm:inline-flex">
+              ⌘K
+            </kbd>
+          </form>
+
+          <div className="flex shrink-0 items-center gap-1.5">
+            {pendingCount > 0 && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => openReviewModal(null)}
+                className="hidden md:inline-flex"
+              >
+                <Inbox className="h-3.5 w-3.5 text-brand" strokeWidth={1.8} />
+                Review
+                <span className="ml-0.5 rounded bg-brand-soft px-1 py-0.5 text-[10px] font-semibold tabular-nums text-brand">
+                  {pendingCount}
+                </span>
+              </Button>
             )}
             <ThemeToggle />
-            <Link
-              href="/settings"
-              aria-label="Workspace settings"
-              title={currentUser ? `${currentUser.name} (${currentUser.email})` : "Workspace settings"}
-              className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-gray-200 bg-gray-50 text-xs font-semibold text-gray-700 transition-colors hover:bg-gray-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 dark:border-neutral-700 dark:bg-neutral-800 dark:text-gray-200 dark:hover:bg-neutral-700"
-            >
-              {initials}
-            </Link>
-            {currentUser && (
-              <button
-                type="button"
-                onClick={handleLogout}
-                aria-label="Sign out"
-                title="Sign out"
-                className="inline-flex h-8 w-8 items-center justify-center rounded-[8px] border border-gray-200 bg-white text-gray-600 hover:bg-gray-50 hover:text-gray-900 dark:border-neutral-800 dark:bg-neutral-900 dark:text-gray-300 dark:hover:bg-neutral-800 cursor-pointer"
-              >
-                <LogOut className="h-3.5 w-3.5" strokeWidth={1.5} />
-              </button>
-            )}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button
+                  type="button"
+                  aria-label="Account menu"
+                  className="flex h-8 items-center gap-1.5 rounded-full border border-border bg-card p-0.5 pr-1.5 text-left transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 cursor-pointer"
+                >
+                  <Avatar className="h-7 w-7">
+                    <AvatarFallback className="bg-foreground text-[10.5px] text-background">
+                      {initials}
+                    </AvatarFallback>
+                  </Avatar>
+                  <ChevronDown className="h-3 w-3 text-muted-foreground" strokeWidth={2} />
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-60">
+                <DropdownMenuLabel className="normal-case tracking-normal">
+                  <span className="block truncate text-[13px] font-semibold text-foreground">
+                    {currentUser?.name || "Workspace"}
+                  </span>
+                  <span className="block truncate text-[11.5px] font-normal text-muted-foreground">
+                    {currentUser?.email || "Not signed in"}
+                  </span>
+                </DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem asChild>
+                  <Link href="/settings">
+                    <Settings />
+                    Settings
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                  <Link href="/database">
+                    <FileSpreadsheet />
+                    Import / export
+                  </Link>
+                </DropdownMenuItem>
+                {currentUser && (
+                  <>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem
+                      onSelect={handleLogout}
+                      className="text-destructive focus:bg-destructive/10 focus:text-destructive [&_svg]:text-destructive"
+                    >
+                      <LogOut />
+                      Sign out
+                    </DropdownMenuItem>
+                  </>
+                )}
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-[1280px] flex-1 p-4 md:p-8">
+        <main className="mx-auto w-full max-w-[1400px] flex-1 px-4 py-6 md:px-8 md:py-8">
           {children}
         </main>
       </div>

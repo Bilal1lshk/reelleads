@@ -203,28 +203,28 @@ export default function DemoPage() {
       {/* ------------------------------------------------------------------ */}
       <header className="space-y-4">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 text-xs font-medium text-indigo-700 dark:border-indigo-900/60 dark:bg-indigo-950/30 dark:text-indigo-300">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-brand/30 bg-brand-soft px-2.5 py-0.5 text-xs font-medium text-brand">
             <Sparkles className="h-3.5 w-3.5" strokeWidth={1.5} />
             Demo · sample data
           </span>
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-gray-200 bg-white px-2.5 py-0.5 text-xs font-medium text-gray-600 dark:border-neutral-800 dark:bg-neutral-900 dark:text-gray-300">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
             Client acquisition system
           </span>
         </div>
 
-        <h1 className="text-2xl font-semibold tracking-tight text-gray-900 dark:text-gray-100">
+        <h1 className="text-2xl font-semibold tracking-tight text-foreground">
           {APP_CONFIG.appName} — your client acquisition system
         </h1>
 
-        <p className="max-w-3xl text-sm leading-relaxed text-gray-600 dark:text-gray-300">
+        <p className="max-w-3xl text-sm leading-relaxed text-muted-foreground">
           Everything you need to turn strangers into paying clients, in one
           logged-in workspace. {APP_CONFIG.appName} finds potential customers
-          (<span className="font-medium text-gray-900 dark:text-gray-100">leads</span>){" "}
+          (<span className="font-medium text-foreground">leads</span>){" "}
           from web and social platforms, lets you review and qualify them, keeps
           them in a CRM pipeline, sends personalized outreach{" "}
-          <span className="font-medium text-gray-900 dark:text-gray-100">campaigns</span>,
+          <span className="font-medium text-foreground">campaigns</span>,
           tracks replies and follow-ups, and marks deals{" "}
-          <span className="font-medium text-gray-900 dark:text-gray-100">won</span>.
+          <span className="font-medium text-foreground">won</span>.
           This page is a guided demo of what the system does — every example
           below uses clearly-marked sample data; your own dashboards are
           populated from your real searches and CRM records.
@@ -294,7 +294,7 @@ export default function DemoPage() {
             body="Move leads through the pipeline to meeting booked and won; log notes and plan follow-ups."
           />
         </div>
-        <p className="mt-3 flex items-center gap-1.5 text-xs text-gray-500 dark:text-gray-400">
+        <p className="mt-3 flex items-center gap-1.5 text-xs text-muted-foreground">
           <Repeat className="h-3.5 w-3.5" strokeWidth={1.5} />
           Autopilot can repeat discovery on a schedule (daily/weekly), add new
           qualified leads to your CRM and email you a digest.
@@ -314,29 +314,29 @@ export default function DemoPage() {
         />
 
         {/* Sample lead card (illustrative) */}
-        <div className="mb-4 rounded-[10px] border border-gray-200 bg-white p-5 dark:border-neutral-800 dark:bg-neutral-900">
+        <div className="mb-4 rounded-xl border border-border bg-card p-5">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <p className="font-semibold text-gray-900 dark:text-gray-100">
+                <p className="font-semibold text-foreground">
                   {SAMPLE_LEAD.name}
                 </p>
-                <span className="rounded-full border border-gray-200 px-2 py-0.5 text-[11px] font-medium text-gray-600 dark:border-neutral-800 dark:text-gray-300">
+                <span className="rounded-full border border-border px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
                   {LEAD_TYPE_LABELS[SAMPLE_LEAD.type]}
                 </span>
-                <span className="rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-300">
+                <span className="rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-800 dark:bg-amber-950/30 dark:text-amber-300">
                   <span className="mr-1 inline-block h-1.5 w-1.5 rounded-full bg-amber-500 align-middle" />
                   {LEAD_STATUS_LABELS.new}
                 </span>
               </div>
-              <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
+              <p className="mt-0.5 text-xs text-muted-foreground">
                 {SAMPLE_LEAD.city}, {SAMPLE_LEAD.country} · source:{" "}
                 {SAMPLE_LEAD.sourcePlatform} · verifiable source link attached
               </p>
-              <p className="mt-2 text-xs text-gray-600 dark:text-gray-300">
+              <p className="mt-2 text-xs text-muted-foreground">
                 {SAMPLE_LEAD.whyThisLead}
               </p>
-              <p className="mt-2 inline-flex items-center gap-1.5 rounded-md border border-gray-200 bg-gray-50 px-2 py-1 text-[11px] text-gray-600 dark:border-neutral-800 dark:bg-neutral-950 dark:text-gray-300">
+              <p className="mt-2 inline-flex items-center gap-1.5 rounded-md border border-border bg-muted/50 px-2 py-1 text-[11px] text-muted-foreground">
                 <span className="font-medium">Hiring signal:</span>{" "}
                 &ldquo;{SAMPLE_LEAD.hiringSignal}&rdquo;
               </p>
@@ -345,12 +345,12 @@ export default function DemoPage() {
               <span className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-green-100 text-xs font-semibold text-green-800 dark:bg-green-950/50 dark:text-green-300">
                 {SAMPLE_LEAD.score}
               </span>
-              <span className="text-[11px] text-gray-400 dark:text-neutral-500">
+              <span className="text-[11px] text-muted-foreground/60">
                 score / 100
               </span>
             </div>
           </div>
-          <p className="mt-3 text-[11px] font-medium uppercase tracking-wide text-gray-400 dark:text-neutral-500">
+          <p className="mt-3 text-[11px] font-medium uppercase tracking-wide text-muted-foreground/60">
             Sample lead — illustrative only
           </p>
         </div>
@@ -361,17 +361,17 @@ export default function DemoPage() {
             return (
               <div
                 key={feature.title}
-                className="rounded-[10px] border border-gray-200 bg-white p-4 dark:border-neutral-800 dark:bg-neutral-900"
+                className="rounded-xl border border-border bg-card p-4"
               >
                 <div className="flex items-center gap-2">
-                  <span className="flex h-8 w-8 items-center justify-center rounded-[8px] bg-gray-100 text-gray-700 dark:bg-neutral-800 dark:text-gray-300">
+                  <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-muted text-foreground">
                     <Icon className="h-4 w-4" strokeWidth={1.5} />
                   </span>
-                  <h3 className="text-sm font-semibold text-gray-900 dark:text-gray-100">
+                  <h3 className="text-sm font-semibold text-foreground">
                     {feature.title}
                   </h3>
                 </div>
-                <p className="mt-2 text-xs leading-relaxed text-gray-600 dark:text-gray-300">
+                <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
                   {feature.body}
                 </p>
               </div>
@@ -382,28 +382,28 @@ export default function DemoPage() {
         <div className="mt-3 flex flex-wrap gap-2 text-xs">
           <Link
             href="/review"
-            className="inline-flex items-center gap-1.5 rounded-[8px] border border-gray-200 bg-white px-2.5 py-1.5 font-medium text-gray-700 hover:bg-gray-50 dark:border-neutral-800 dark:bg-neutral-900 dark:text-gray-200 dark:hover:bg-neutral-800"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-2.5 py-1.5 font-medium text-foreground hover:bg-muted/50"
           >
             <Inbox className="h-3.5 w-3.5" strokeWidth={1.5} />
             Review queue
           </Link>
           <Link
             href="/saved"
-            className="inline-flex items-center gap-1.5 rounded-[8px] border border-gray-200 bg-white px-2.5 py-1.5 font-medium text-gray-700 hover:bg-gray-50 dark:border-neutral-800 dark:bg-neutral-900 dark:text-gray-200 dark:hover:bg-neutral-800"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-2.5 py-1.5 font-medium text-foreground hover:bg-muted/50"
           >
             <Bookmark className="h-3.5 w-3.5" strokeWidth={1.5} />
             Saved lists
           </Link>
           <Link
             href="/database"
-            className="inline-flex items-center gap-1.5 rounded-[8px] border border-gray-200 bg-white px-2.5 py-1.5 font-medium text-gray-700 hover:bg-gray-50 dark:border-neutral-800 dark:bg-neutral-900 dark:text-gray-200 dark:hover:bg-neutral-800"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-2.5 py-1.5 font-medium text-foreground hover:bg-muted/50"
           >
             <Database className="h-3.5 w-3.5" strokeWidth={1.5} />
             Import / export CSV
           </Link>
           <Link
             href="/autopilot"
-            className="inline-flex items-center gap-1.5 rounded-[8px] border border-gray-200 bg-white px-2.5 py-1.5 font-medium text-gray-700 hover:bg-gray-50 dark:border-neutral-800 dark:bg-neutral-900 dark:text-gray-200 dark:hover:bg-neutral-800"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-2.5 py-1.5 font-medium text-foreground hover:bg-muted/50"
           >
             <Repeat className="h-3.5 w-3.5" strokeWidth={1.5} />
             Autopilot
@@ -424,13 +424,13 @@ export default function DemoPage() {
         />
 
         {/* Sample pipeline (illustrative) */}
-        <div className="rounded-[10px] border border-gray-200 bg-white p-5 dark:border-neutral-800 dark:bg-neutral-900">
+        <div className="rounded-xl border border-border bg-card p-5">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <p className="text-xs font-medium uppercase tracking-wide text-gray-400 dark:text-neutral-500">
+            <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground/60">
               Sample pipeline · {pipelineTotal} leads — illustrative only
             </p>
           </div>
-          <div className="flex h-2.5 w-full items-center gap-0.5 overflow-hidden rounded-full bg-gray-100 dark:bg-neutral-800">
+          <div className="flex h-2.5 w-full items-center gap-0.5 overflow-hidden rounded-full bg-muted">
             {PIPELINE_STATUSES.map((status) => {
               const count = SAMPLE_PIPELINE_COUNTS[status];
               if (count === 0) return null;
@@ -448,15 +448,15 @@ export default function DemoPage() {
             {PIPELINE_STATUSES.map((status) => (
               <div
                 key={status}
-                className="flex items-center justify-between gap-2 rounded-[8px] border border-gray-100 px-2 py-1.5 text-xs dark:border-neutral-800"
+                className="flex items-center justify-between gap-2 rounded-lg border border-border px-2 py-1.5 text-xs"
               >
-                <span className="flex min-w-0 items-center gap-1.5 text-gray-600 dark:text-gray-300">
+                <span className="flex min-w-0 items-center gap-1.5 text-muted-foreground">
                   <span
                     className={cn("h-2 w-2 shrink-0 rounded-full", STATUS_DOT_COLORS[status])}
                   />
                   <span className="truncate">{LEAD_STATUS_LABELS[status]}</span>
                 </span>
-                <span className="shrink-0 font-semibold tabular-nums text-gray-900 dark:text-gray-100">
+                <span className="shrink-0 font-semibold tabular-nums text-foreground">
                   {SAMPLE_PIPELINE_COUNTS[status]}
                 </span>
               </div>
@@ -468,7 +468,7 @@ export default function DemoPage() {
           {CRM_POINTS.map((point) => (
             <li
               key={point}
-              className="flex items-start gap-2 rounded-[10px] border border-gray-200 bg-white p-3 text-xs leading-relaxed text-gray-600 dark:border-neutral-800 dark:bg-neutral-900 dark:text-gray-300"
+              className="flex items-start gap-2 rounded-xl border border-border bg-card p-3 text-xs leading-relaxed text-muted-foreground"
             >
               <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-green-600 dark:text-green-500" strokeWidth={1.5} />
               <span>{point}</span>
@@ -476,7 +476,7 @@ export default function DemoPage() {
           ))}
         </ul>
 
-        <p className="mt-3 text-xs text-gray-500 dark:text-gray-400">
+        <p className="mt-3 text-xs text-muted-foreground">
           Pipeline stages:{" "}
           {PIPELINE_STATUSES.map((status) => LEAD_STATUS_LABELS[status]).join(" → ")}
           {" "}· plus &ldquo;Not a fit&rdquo; for leads you mark irrelevant. Your
@@ -499,13 +499,13 @@ export default function DemoPage() {
 
         <div className="grid gap-4 lg:grid-cols-2">
           {/* Sample campaign (illustrative) */}
-          <div className="rounded-[10px] border border-gray-200 bg-white p-5 dark:border-neutral-800 dark:bg-neutral-900">
+          <div className="rounded-xl border border-border bg-card p-5">
             <div className="flex items-start justify-between gap-2">
               <div>
-                <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">
+                <p className="text-sm font-semibold text-foreground">
                   {SAMPLE_CAMPAIGN.name}
                 </p>
-                <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
+                <p className="mt-0.5 text-xs text-muted-foreground">
                   Subject: {SAMPLE_CAMPAIGN.subject}
                 </p>
               </div>
@@ -525,24 +525,24 @@ export default function DemoPage() {
               <MiniStat label="Follow-ups" value={SAMPLE_CAMPAIGN.followUps.length} />
               <MiniStat label="Queued" value={SAMPLE_CAMPAIGN.recipients - SAMPLE_CAMPAIGN.sentToday} />
             </dl>
-            <p className="mt-3 text-[11px] font-medium uppercase tracking-wide text-gray-400 dark:text-neutral-500">
+            <p className="mt-3 text-[11px] font-medium uppercase tracking-wide text-muted-foreground/60">
               Sample campaign · {SAMPLE_CAMPAIGN.followUps.join(" + ")} — illustrative only
             </p>
           </div>
 
           {/* Campaign lifecycle */}
-          <div className="rounded-[10px] border border-gray-200 bg-white p-5 dark:border-neutral-800 dark:bg-neutral-900">
-            <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">
+          <div className="rounded-xl border border-border bg-card p-5">
+            <p className="text-sm font-semibold text-foreground">
               Campaign lifecycle
             </p>
             <ol className="mt-3 space-y-2">
               {CAMPAIGN_STAGES.map((stage, index) => (
                 <li key={stage.label} className="flex items-start gap-2.5 text-xs">
-                  <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-gray-100 text-[11px] font-semibold text-gray-700 dark:bg-neutral-800 dark:text-gray-200">
+                  <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-muted text-[11px] font-semibold text-foreground">
                     {index + 1}
                   </span>
-                  <span className="leading-relaxed text-gray-600 dark:text-gray-300">
-                    <span className="font-semibold text-gray-900 dark:text-gray-100">
+                  <span className="leading-relaxed text-muted-foreground">
+                    <span className="font-semibold text-foreground">
                       {stage.label}:
                     </span>{" "}
                     {stage.description}
@@ -593,31 +593,31 @@ export default function DemoPage() {
           {LEAD_SOURCES.map((source) => (
             <div
               key={source.platform}
-              className="rounded-[10px] border border-gray-200 bg-white p-4 dark:border-neutral-800 dark:bg-neutral-900"
+              className="rounded-xl border border-border bg-card p-4"
             >
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <span className="flex h-8 w-8 items-center justify-center rounded-[8px] bg-gray-100 text-gray-700 dark:bg-neutral-800 dark:text-gray-300">
+                  <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-muted text-foreground">
                     <Globe className="h-4 w-4" strokeWidth={1.5} />
                   </span>
-                  <h3 className="text-sm font-semibold text-gray-900 dark:text-gray-100">
+                  <h3 className="text-sm font-semibold text-foreground">
                     {source.label}
                   </h3>
                 </div>
                 {source.activeByDefault && (
-                  <span className="rounded-full border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-indigo-700 dark:border-indigo-900/60 dark:bg-indigo-950/30 dark:text-indigo-300">
+                  <span className="rounded-full border border-brand/30 bg-brand-soft px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-brand">
                     Default
                   </span>
                 )}
               </div>
-              <p className="mt-2 text-xs leading-relaxed text-gray-600 dark:text-gray-300">
+              <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
                 {source.what}
               </p>
-              <p className="mt-2 text-[11px] text-gray-400 dark:text-neutral-500">
-                Source id: <code className="rounded bg-gray-100 px-1 dark:bg-neutral-800">{source.platform}</code>
+              <p className="mt-2 text-[11px] text-muted-foreground/60">
+                Source id: <code className="rounded bg-muted px-1">{source.platform}</code>
                 {source.key !== "—" && (
                   <>
-                    {" · "}activates when <code className="rounded bg-gray-100 px-1 dark:bg-neutral-800">{source.key}</code> is set
+                    {" · "}activates when <code className="rounded bg-muted px-1">{source.key}</code> is set
                   </>
                 )}
               </p>
@@ -625,8 +625,8 @@ export default function DemoPage() {
           ))}
         </div>
 
-        <div className="mt-4 rounded-[10px] border border-gray-200 bg-white p-4 text-xs leading-relaxed text-gray-600 dark:border-neutral-800 dark:bg-neutral-900 dark:text-gray-300">
-          <p className="font-semibold text-gray-900 dark:text-gray-100">
+        <div className="mt-4 rounded-xl border border-border bg-card p-4 text-xs leading-relaxed text-muted-foreground">
+          <p className="font-semibold text-foreground">
             No lock-in on where leads come from
           </p>
           <ul className="mt-2 list-disc space-y-1 pl-4">
@@ -657,12 +657,12 @@ export default function DemoPage() {
       {/* ------------------------------------------------------------------ */}
       <section
         aria-label="Get started"
-        className="rounded-[10px] border border-gray-200 bg-white p-6 dark:border-neutral-800 dark:bg-neutral-900"
+        className="rounded-xl border border-border bg-card p-6"
       >
-        <h2 className="text-sm font-semibold text-gray-900 dark:text-gray-100">
+        <h2 className="text-sm font-semibold text-foreground">
           See it with your own data
         </h2>
-        <p className="mt-1 max-w-2xl text-xs leading-relaxed text-gray-600 dark:text-gray-300">
+        <p className="mt-1 max-w-2xl text-xs leading-relaxed text-muted-foreground">
           This demo page uses sample data. Run a real search to fetch live
           leads, review them, then launch your first campaign — your CRM
           pipeline starts filling in automatically.
@@ -707,19 +707,19 @@ function SectionHeading({
     <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
       <div className="min-w-0">
         <div className="flex items-center gap-2">
-          <span className="flex h-8 w-8 items-center justify-center rounded-[8px] bg-gray-100 text-gray-700 dark:bg-neutral-800 dark:text-gray-300">
+          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-muted text-foreground">
             <Icon className="h-4 w-4" strokeWidth={1.5} />
           </span>
-          <h2 className="text-base font-semibold tracking-tight text-gray-900 dark:text-gray-100">
+          <h2 className="text-base font-semibold tracking-tight text-foreground">
             {title}
           </h2>
         </div>
-        <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">{subtitle}</p>
+        <p className="mt-1 text-xs text-muted-foreground">{subtitle}</p>
       </div>
       {href && hrefLabel && (
         <Link
           href={href}
-          className="inline-flex items-center gap-1 text-xs font-medium text-indigo-600 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 rounded dark:text-indigo-400"
+          className="inline-flex items-center gap-1 text-xs font-medium text-brand hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded"
         >
           {hrefLabel}
           <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.5} />
@@ -739,14 +739,14 @@ function FlowStep({
   body: string;
 }) {
   return (
-    <div className="rounded-[10px] border border-gray-200 bg-white p-4 dark:border-neutral-800 dark:bg-neutral-900">
-      <span className="flex h-6 w-6 items-center justify-center rounded-full bg-indigo-600 text-[11px] font-semibold text-white">
+    <div className="rounded-xl border border-border bg-card p-4">
+      <span className="flex h-6 w-6 items-center justify-center rounded-full bg-primary text-[11px] font-semibold text-primary-foreground">
         {step}
       </span>
-      <h3 className="mt-2.5 text-sm font-semibold text-gray-900 dark:text-gray-100">
+      <h3 className="mt-2.5 text-sm font-semibold text-foreground">
         {title}
       </h3>
-      <p className="mt-1 text-xs leading-relaxed text-gray-600 dark:text-gray-300">
+      <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
         {body}
       </p>
     </div>
@@ -763,16 +763,16 @@ function CampaignFeature({
   body: string;
 }) {
   return (
-    <div className="rounded-[10px] border border-gray-200 bg-white p-4 dark:border-neutral-800 dark:bg-neutral-900">
+    <div className="rounded-xl border border-border bg-card p-4">
       <div className="flex items-center gap-2">
-        <span className="flex h-8 w-8 items-center justify-center rounded-[8px] bg-gray-100 text-gray-700 dark:bg-neutral-800 dark:text-gray-300">
+        <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-muted text-foreground">
           <Icon className="h-4 w-4" strokeWidth={1.5} />
         </span>
-        <h3 className="text-sm font-semibold text-gray-900 dark:text-gray-100">
+        <h3 className="text-sm font-semibold text-foreground">
           {title}
         </h3>
       </div>
-      <p className="mt-2 text-xs leading-relaxed text-gray-600 dark:text-gray-300">
+      <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
         {body}
       </p>
     </div>
@@ -781,11 +781,11 @@ function CampaignFeature({
 
 function MiniStat({ label, value }: { label: string; value: number }) {
   return (
-    <div className="rounded-[8px] border border-gray-100 bg-gray-50 px-2 py-2 dark:border-neutral-800 dark:bg-neutral-950">
-      <dt className="text-[10px] font-medium uppercase tracking-wide text-gray-400 dark:text-neutral-500">
+    <div className="rounded-lg border border-border bg-muted/50 px-2 py-2">
+      <dt className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground/60">
         {label}
       </dt>
-      <dd className="mt-0.5 text-base font-semibold tabular-nums text-gray-900 dark:text-gray-100">
+      <dd className="mt-0.5 text-base font-semibold tabular-nums text-foreground">
         {value}
       </dd>
     </div>

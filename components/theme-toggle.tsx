@@ -78,8 +78,8 @@ export function ThemeToggle() {
 
   return (
     <Button
-      variant="outline"
-      size="icon"
+      variant="ghost"
+      size="icon-sm"
       onClick={handleToggle}
       aria-label={
         scheme === "dark" ? "Switch to light theme" : "Switch to dark theme"
@@ -87,11 +87,12 @@ export function ThemeToggle() {
       title={
         scheme === "dark" ? "Switch to light theme" : "Switch to dark theme"
       }
+      className="text-muted-foreground hover:text-foreground"
     >
       {scheme === "dark" ? (
-        <Sun className="h-4 w-4 text-amber-400" />
+        <Sun className="h-4 w-4" strokeWidth={1.8} />
       ) : (
-        <Moon className="h-4 w-4 text-zinc-700" />
+        <Moon className="h-4 w-4" strokeWidth={1.8} />
       )}
     </Button>
   );

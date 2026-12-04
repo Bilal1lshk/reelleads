@@ -41,21 +41,21 @@ function UnsubscribeInner() {
   }, [token]);
 
   return (
-    <div className="min-h-dvh flex items-center justify-center bg-gray-50 px-4 dark:bg-neutral-950">
-      <div className="w-full max-w-md rounded-xl border border-gray-200 bg-white p-6 text-center shadow-sm dark:border-neutral-800 dark:bg-neutral-900 space-y-3">
+    <div className="min-h-dvh flex items-center justify-center bg-muted/50 px-4">
+      <div className="w-full max-w-md rounded-xl border border-border bg-card p-6 text-center shadow-sm space-y-3">
         {status === "loading" && (
           <>
-            <Loader2 className="mx-auto h-7 w-7 animate-spin text-indigo-600" />
+            <Loader2 className="mx-auto h-7 w-7 animate-spin text-brand" />
             <h1 className="text-base font-semibold">Updating preferences...</h1>
           </>
         )}
         {status === "done" && (
           <>
             <CheckCircle2 className="mx-auto h-7 w-7 text-emerald-600" />
-            <h1 className="text-base font-semibold text-gray-900 dark:text-gray-100">
+            <h1 className="text-base font-semibold text-foreground">
               You&apos;ve been unsubscribed
             </h1>
-            <p className="text-xs text-gray-500 dark:text-gray-400">
+            <p className="text-xs text-muted-foreground">
               {email ? (
                 <>
                   <strong>{email}</strong> has been added to the suppression list and will no longer receive campaign emails or follow-ups.
@@ -69,7 +69,7 @@ function UnsubscribeInner() {
         {status === "error" && (
           <>
             <AlertCircle className="mx-auto h-7 w-7 text-red-600" />
-            <h1 className="text-base font-semibold text-gray-900 dark:text-gray-100">
+            <h1 className="text-base font-semibold text-foreground">
               Could not unsubscribe
             </h1>
             <p className="text-xs text-red-600 dark:text-red-400">{error}</p>
@@ -84,7 +84,7 @@ export default function UnsubscribePage() {
   return (
     <React.Suspense
       fallback={
-        <div className="min-h-dvh flex items-center justify-center bg-gray-50 text-xs text-gray-500 dark:bg-neutral-950">
+        <div className="min-h-dvh flex items-center justify-center bg-muted/50 text-xs text-muted-foreground">
           Loading...
         </div>
       }

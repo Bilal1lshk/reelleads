@@ -23,9 +23,9 @@ import type {
   UserAccount,
 } from "@/types/lead";
 
-export const DEMO_EMAIL = "demo@nicheleads.io";
-export const DEMO_PASSWORD = "Demo1234!";
-export const DEMO_USER_ID = "usr_demo_client";
+export const DEFAULT_OWNER_EMAIL = "owner@nicheleads.io";
+export const DEFAULT_OWNER_PASSWORD = "LeadStudio@2026";
+export const DEFAULT_OWNER_USER_ID = "usr_owner_default";
 
 export async function seedDemoWorkspaceData(workspaceId: string): Promise<{
   leadsInserted: number;
@@ -622,35 +622,35 @@ export async function seedDemoWorkspaceData(workspaceId: string): Promise<{
   return { leadsInserted: leads.length, campaignsInserted: 1 };
 }
 
-export async function ensureDemoAccountAndData(): Promise<UserAccount | null> {
+export async function ensureDefaultAccountAndData(): Promise<UserAccount | null> {
   if (!isMongoConfigured()) return null;
 
   const usersCol = await getUsersCollection();
   const existing = await usersCol.findOne(
-    { email: DEMO_EMAIL },
+    { email: DEFAULT_OWNER_EMAIL },
     { projection: { _id: 0 } }
   );
 
   const nowIso = new Date().toISOString();
-  let demoUser: UserAccount;
+  let ownerUser: UserAccount;
 
   if (!existing) {
-    demoUser = {
-      id: DEMO_USER_ID,
-      email: DEMO_EMAIL,
-      name: "Alex Demo",
-      company: "NicheLeads Client Demo",
-      passwordHash: await hashPassword(DEMO_PASSWORD),
+    ownerUser = {
+      id: DEFAULT_OWNER_USER_ID,
+      email: DEFAULT_OWNER_EMAIL,
+      name: "Workspace Owner",
+      company: "NicheLeads",
+      passwordHash: await hashPassword(DEFAULT_OWNER_PASSWORD),
       createdAt: nowIso,
       updatedAt: nowIso,
     };
-    await usersCol.insertOne(demoUser).catch(() => {});
+    await usersCol.insertOne(ownerUser).catch(() => {});
   } else {
-    demoUser = existing;
+    ownerUser = existing;
   }
 
-  await seedDemoWorkspaceData(demoUser.id);
-  return demoUser;
+  await seedDemoWorkspaceData(ownerUser.id);
+  return ownerUser;
 }
 
 export function createDemoRunId(): string {

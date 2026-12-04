@@ -2,7 +2,11 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { attachSessionCookie, verifyPassword } from "@/lib/auth";
 import { getUsersCollection, isMongoConfigured } from "@/lib/mongodb";
-import { DEMO_EMAIL, DEMO_PASSWORD, ensureDemoAccountAndData } from "@/lib/seed";
+import {
+  DEFAULT_OWNER_EMAIL,
+  DEFAULT_OWNER_PASSWORD,
+  ensureDefaultAccountAndData,
+} from "@/lib/seed";
 
 const loginSchema = z.object({
   email: z.string().trim().email("Enter a valid email address"),
@@ -28,8 +32,11 @@ export async function POST(req: NextRequest) {
     }
 
     const email = parsed.data.email.toLowerCase();
-    if (email === DEMO_EMAIL && parsed.data.password === DEMO_PASSWORD) {
-      await ensureDemoAccountAndData();
+    if (
+      email === DEFAULT_OWNER_EMAIL &&
+      parsed.data.password === DEFAULT_OWNER_PASSWORD
+    ) {
+      await ensureDefaultAccountAndData();
     }
 
     const usersCol = await getUsersCollection();

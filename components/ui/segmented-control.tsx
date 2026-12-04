@@ -49,7 +49,7 @@ export function SegmentedControl<T extends string | number>({
       role="radiogroup"
       aria-label={ariaLabel}
       className={cn(
-        "inline-flex h-9 w-full items-center rounded-[8px] border border-gray-200 bg-gray-100 p-0.5 dark:border-neutral-800 dark:bg-neutral-950",
+        "inline-flex h-9 w-full items-center rounded-xl border border-border bg-muted p-0.5  ",
         className
       )}
     >
@@ -65,12 +65,12 @@ export function SegmentedControl<T extends string | number>({
             onClick={() => onChange(opt.value)}
             onKeyDown={(e) => handleKeyDown(e, idx)}
             className={cn(
-              "flex-1 h-full rounded-[6px] px-2.5 text-[13px] font-medium transition-colors",
-              "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600",
+              "flex-1 h-full rounded-md px-2.5 text-[13px] font-medium transition-colors",
+              "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40",
               disabled ? "cursor-not-allowed opacity-60" : "cursor-pointer",
               selected
-                ? "border border-gray-200 bg-white text-gray-900 dark:border-neutral-700 dark:bg-neutral-800 dark:text-gray-100"
-                : "border border-transparent text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-200"
+                ? "border border-border bg-card text-foreground   "
+                : "border border-transparent text-muted-foreground hover:text-foreground  "
             )}
           >
             {opt.label}

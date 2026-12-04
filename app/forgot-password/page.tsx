@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { AuthShell } from "@/components/auth-shell";
 
 export default function ForgotPasswordPage() {
   const [email, setEmail] = React.useState("");
@@ -43,68 +44,67 @@ export default function ForgotPasswordPage() {
   };
 
   return (
-    <div className="min-h-dvh flex items-center justify-center bg-gray-50 px-4 py-12 dark:bg-neutral-950">
-      <div className="w-full max-w-md space-y-6 rounded-xl border border-gray-200 bg-white p-6 shadow-sm dark:border-neutral-800 dark:bg-neutral-900">
-        <div className="space-y-1.5 text-center">
-          <h1 className="text-xl font-semibold tracking-tight text-gray-900 dark:text-gray-100">
-            Reset your password
-          </h1>
-          <p className="text-xs text-gray-500 dark:text-gray-400">
-            Enter your account email and we&apos;ll send a reset link using your configured SMTP settings.
-          </p>
+    <AuthShell>
+      <div className="space-y-1.5">
+        <div className="mb-5 flex h-9 w-9 items-center justify-center rounded-lg bg-primary text-sm font-bold text-primary-foreground lg:hidden">
+          N
         </div>
-
-        {error && (
-          <div
-            role="alert"
-            className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-900/60 dark:bg-red-950/30 dark:text-red-300"
-          >
-            {error}
-          </div>
-        )}
-
-        {success && (
-          <div
-            role="status"
-            className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/30 dark:text-emerald-300"
-          >
-            {success}
-          </div>
-        )}
-
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="space-y-1.5">
-            <label
-              htmlFor="forgot-email"
-              className="block text-xs font-medium text-gray-700 dark:text-gray-300"
-            >
-              Email address
-            </label>
-            <Input
-              id="forgot-email"
-              type="email"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="you@company.com"
-            />
-          </div>
-
-          <Button type="submit" disabled={loading} className="w-full">
-            {loading && <Loader2 className="h-4 w-4 animate-spin" />}
-            Send reset link
-          </Button>
-        </form>
-
-        <p className="text-center text-xs text-gray-500 dark:text-gray-400">
-          <Link
-            href="/login"
-            className="font-medium text-indigo-600 hover:underline dark:text-indigo-400"
-          >
-            Back to sign in
-          </Link>
+        <h1 className="text-[24px] font-semibold tracking-[-0.02em] text-foreground">
+          Reset your password
+        </h1>
+        <p className="text-[12.5px] leading-5 text-muted-foreground">
+          Enter your account email and we&apos;ll send a reset link.
         </p>
       </div>
-    </div>
+
+      {error ? (
+        <div
+          role="alert"
+          className="rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-[12px] text-destructive"
+        >
+          {error}
+        </div>
+      ) : null}
+
+      {success ? (
+        <div
+          role="status"
+          className="rounded-lg border border-emerald-300/70 bg-emerald-50 px-3 py-2 text-[12px] text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/30 dark:text-emerald-300"
+        >
+          {success}
+        </div>
+      ) : null}
+
+      <form onSubmit={handleSubmit} className="space-y-3.5">
+        <div className="space-y-1.5">
+          <label
+            htmlFor="forgot-email"
+            className="block text-[11.5px] font-medium text-foreground"
+          >
+            Email address
+          </label>
+          <Input
+            id="forgot-email"
+            type="email"
+            required
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder="you@company.com"
+            className="h-9"
+          />
+        </div>
+
+        <Button type="submit" disabled={loading} className="w-full">
+          {loading && <Loader2 className="h-4 w-4 animate-spin" />}
+          Send reset link
+        </Button>
+      </form>
+
+      <p className="text-center text-[12px] text-muted-foreground">
+        <Link href="/login" className="font-medium text-brand hover:underline">
+          Back to sign in
+        </Link>
+      </p>
+    </AuthShell>
   );
 }

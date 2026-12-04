@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { AuthShell } from "@/components/auth-shell";
 
 function ResetPasswordInner() {
   const router = useRouter();
@@ -58,88 +59,88 @@ function ResetPasswordInner() {
   };
 
   return (
-    <div className="min-h-dvh flex items-center justify-center bg-gray-50 px-4 py-12 dark:bg-neutral-950">
-      <div className="w-full max-w-md space-y-6 rounded-xl border border-gray-200 bg-white p-6 shadow-sm dark:border-neutral-800 dark:bg-neutral-900">
-        <div className="space-y-1.5 text-center">
-          <h1 className="text-xl font-semibold tracking-tight text-gray-900 dark:text-gray-100">
-            Set a new password
-          </h1>
-          <p className="text-xs text-gray-500 dark:text-gray-400">
-            Choose a strong password for your NicheLeads account
-          </p>
+    <AuthShell>
+      <div className="space-y-1.5">
+        <div className="mb-5 flex h-9 w-9 items-center justify-center rounded-lg bg-primary text-sm font-bold text-primary-foreground lg:hidden">
+          N
         </div>
-
-        {error && (
-          <div
-            role="alert"
-            className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-900/60 dark:bg-red-950/30 dark:text-red-300"
-          >
-            {error}
-          </div>
-        )}
-
-        {success && (
-          <div
-            role="status"
-            className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/30 dark:text-emerald-300"
-          >
-            {success}
-          </div>
-        )}
-
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="space-y-1.5">
-            <label
-              htmlFor="reset-password"
-              className="block text-xs font-medium text-gray-700 dark:text-gray-300"
-            >
-              New password
-            </label>
-            <Input
-              id="reset-password"
-              type="password"
-              required
-              minLength={8}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="At least 8 characters"
-            />
-          </div>
-
-          <div className="space-y-1.5">
-            <label
-              htmlFor="reset-confirm"
-              className="block text-xs font-medium text-gray-700 dark:text-gray-300"
-            >
-              Confirm new password
-            </label>
-            <Input
-              id="reset-confirm"
-              type="password"
-              required
-              minLength={8}
-              value={confirm}
-              onChange={(e) => setConfirm(e.target.value)}
-              placeholder="Repeat password"
-            />
-          </div>
-
-          <Button type="submit" disabled={loading} className="w-full">
-            {loading && <Loader2 className="h-4 w-4 animate-spin" />}
-            Update password
-          </Button>
-        </form>
-
-        <p className="text-center text-xs text-gray-500 dark:text-gray-400">
-          <Link
-            href="/login"
-            className="font-medium text-indigo-600 hover:underline dark:text-indigo-400"
-          >
-            Back to sign in
-          </Link>
+        <h1 className="text-[24px] font-semibold tracking-[-0.02em] text-foreground">
+          Set a new password
+        </h1>
+        <p className="text-[12.5px] text-muted-foreground">
+          Choose a strong password for your NicheLeads account.
         </p>
       </div>
-    </div>
+
+      {error ? (
+        <div
+          role="alert"
+          className="rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-[12px] text-destructive"
+        >
+          {error}
+        </div>
+      ) : null}
+
+      {success ? (
+        <div
+          role="status"
+          className="rounded-lg border border-emerald-300/70 bg-emerald-50 px-3 py-2 text-[12px] text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/30 dark:text-emerald-300"
+        >
+          {success}
+        </div>
+      ) : null}
+
+      <form onSubmit={handleSubmit} className="space-y-3.5">
+        <div className="space-y-1.5">
+          <label
+            htmlFor="reset-password"
+            className="block text-[11.5px] font-medium text-foreground"
+          >
+            New password
+          </label>
+          <Input
+            id="reset-password"
+            type="password"
+            required
+            minLength={8}
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            placeholder="At least 8 characters"
+            className="h-9"
+          />
+        </div>
+
+        <div className="space-y-1.5">
+          <label
+            htmlFor="reset-confirm"
+            className="block text-[11.5px] font-medium text-foreground"
+          >
+            Confirm new password
+          </label>
+          <Input
+            id="reset-confirm"
+            type="password"
+            required
+            minLength={8}
+            value={confirm}
+            onChange={(e) => setConfirm(e.target.value)}
+            placeholder="Repeat password"
+            className="h-9"
+          />
+        </div>
+
+        <Button type="submit" disabled={loading} className="w-full">
+          {loading && <Loader2 className="h-4 w-4 animate-spin" />}
+          Update password
+        </Button>
+      </form>
+
+      <p className="text-center text-[12px] text-muted-foreground">
+        <Link href="/login" className="font-medium text-brand hover:underline">
+          Back to sign in
+        </Link>
+      </p>
+    </AuthShell>
   );
 }
 
@@ -147,7 +148,7 @@ export default function ResetPasswordPage() {
   return (
     <React.Suspense
       fallback={
-        <div className="min-h-dvh flex items-center justify-center bg-gray-50 dark:bg-neutral-950 text-xs text-gray-500">
+        <div className="flex min-h-dvh items-center justify-center text-xs text-muted-foreground">
           Loading...
         </div>
       }

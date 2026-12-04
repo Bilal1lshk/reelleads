@@ -25,6 +25,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/components/providers";
+import { PageHeader } from "@/components/ui/page-header";
 
 export default function SettingsPage() {
   const queryClient = useQueryClient();
@@ -263,25 +264,26 @@ export default function SettingsPage() {
   });
 
   return (
-    <div className="mx-auto max-w-2xl space-y-6">
-      <h1 className="text-lg font-semibold tracking-tight text-gray-900 dark:text-gray-100">
-        Settings
-      </h1>
+    <div className="mx-auto max-w-3xl space-y-5">
+      <PageHeader
+        title="Settings"
+        description="Your workspace identity, outreach defaults, and connected services."
+      />
 
-      <section className="rounded-lg border border-gray-200 bg-white p-4 flex items-center justify-between dark:border-neutral-800 dark:bg-neutral-900">
+      <section className="rounded-xl border border-border bg-card p-4 shadow-card flex items-center justify-between">
         <div>
-          <h2 className="text-sm font-semibold">Appearance</h2>
-          <p className="text-xs text-gray-500">
+          <h2 className="text-[13.5px] font-semibold tracking-[-0.01em]">Appearance</h2>
+          <p className="text-[12px] leading-5 text-muted-foreground">
             Light theme by default, neutral gray dark mode.
           </p>
         </div>
         <ThemeToggle />
       </section>
 
-      <section className="rounded-lg border border-gray-200 bg-white p-4 space-y-4 dark:border-neutral-800 dark:bg-neutral-900">
+      <section className="rounded-xl border border-border bg-card p-4 shadow-card space-y-4">
         <div>
-          <h2 className="text-sm font-semibold">Business details</h2>
-          <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+          <h2 className="text-[13.5px] font-semibold tracking-[-0.01em]">Business details</h2>
+          <p className="mt-1 text-[12px] leading-5 text-muted-foreground">
             Set your offer and ideal customers. Find leads uses your niches and client types as defaults, and campaign drafts use your pitch.
           </p>
           {businessProfileQuery.isError && (
@@ -298,7 +300,7 @@ export default function SettingsPage() {
           className="space-y-3"
         >
           <div>
-            <label className="mb-1 block text-[11px] text-gray-500">
+            <label className="mb-1 block text-[11.5px] font-medium text-muted-foreground">
               Business or sender name
             </label>
             <Input
@@ -309,7 +311,7 @@ export default function SettingsPage() {
             />
           </div>
           <div>
-            <label className="mb-1 block text-[11px] text-gray-500">
+            <label className="mb-1 block text-[11.5px] font-medium text-muted-foreground">
               What do you offer?
             </label>
             <Textarea
@@ -322,7 +324,7 @@ export default function SettingsPage() {
             />
           </div>
           <div>
-            <label className="mb-1 block text-[11px] text-gray-500">
+            <label className="mb-1 block text-[11.5px] font-medium text-muted-foreground">
               Why is it useful to your customers?
             </label>
             <Textarea
@@ -334,7 +336,7 @@ export default function SettingsPage() {
             />
           </div>
           <div>
-            <label className="mb-1 block text-[11px] text-gray-500">
+            <label className="mb-1 block text-[11.5px] font-medium text-muted-foreground">
               Ideal customers
             </label>
             <Textarea
@@ -346,7 +348,7 @@ export default function SettingsPage() {
             />
           </div>
           <div>
-            <label className="mb-1 block text-[11px] text-gray-500">
+            <label className="mb-1 block text-[11.5px] font-medium text-muted-foreground">
               Target niches, comma-separated
             </label>
             <Input
@@ -354,19 +356,19 @@ export default function SettingsPage() {
               onChange={(event) => setTargetNiches(event.target.value)}
               placeholder="Fitness, SaaS, real estate"
             />
-            <p className="mt-1 text-[11px] text-gray-500">
+            <p className="mt-1 text-[11.5px] font-medium text-muted-foreground">
               Up to eight niches. You can change them for each search.
             </p>
           </div>
           <fieldset>
-            <legend className="mb-2 text-[11px] text-gray-500">
+            <legend className="mb-2 text-[11.5px] font-medium text-muted-foreground">
               Client types to preselect in Find leads
             </legend>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
               {(Object.keys(LEAD_TYPE_LABELS) as LeadType[]).map((type) => (
                 <label
                   key={type}
-                  className="flex items-center gap-2 text-xs text-gray-700 dark:text-gray-300"
+                  className="flex items-center gap-2 text-xs text-foreground"
                 >
                   <input
                     type="checkbox"
@@ -378,7 +380,7 @@ export default function SettingsPage() {
                           : current.filter((value) => value !== type)
                       )
                     }
-                    className="h-3.5 w-3.5 accent-indigo-600"
+                    className="h-3.5 w-3.5 accent-brand"
                   />
                   {LEAD_TYPE_LABELS[type]}
                 </label>
@@ -386,7 +388,7 @@ export default function SettingsPage() {
             </div>
           </fieldset>
           <div>
-            <label className="mb-1 block text-[11px] text-gray-500">
+            <label className="mb-1 block text-[11.5px] font-medium text-muted-foreground">
               Outreach tone
             </label>
             <Input
@@ -397,7 +399,7 @@ export default function SettingsPage() {
               required
             />
           </div>
-          <div className="flex justify-end border-t border-gray-100 pt-3 dark:border-neutral-800">
+          <div className="flex justify-end border-t border-border pt-3">
             <Button
               type="submit"
               size="sm"
@@ -418,26 +420,26 @@ export default function SettingsPage() {
       </section>
 
       {FEATURE_REVIEW_BEFORE_SAVE && (
-        <section className="rounded-lg border border-gray-200 bg-white p-4 space-y-3 dark:border-neutral-800 dark:bg-neutral-900">
-          <h2 className="text-sm font-semibold">Notifications & Review</h2>
-          <label className="flex items-center justify-between gap-3 text-xs text-gray-700 dark:text-gray-300 cursor-pointer">
+        <section className="rounded-xl border border-border bg-card p-4 shadow-card space-y-3">
+          <h2 className="text-[13.5px] font-semibold tracking-[-0.01em]">Notifications & Review</h2>
+          <label className="flex items-center justify-between gap-3 text-xs text-foreground cursor-pointer">
             <span>Notify me when a search finishes</span>
             <input
               type="checkbox"
               checked={browserNotify}
               onChange={(e) => handleToggleBrowserNotify(e.target.checked)}
-              className="h-4 w-4 accent-indigo-600"
+              className="h-4 w-4 accent-brand"
             />
           </label>
           {FEATURE_AUTOPILOT && (
-            <label className="flex items-center justify-between gap-3 border-t border-gray-100 pt-3 text-xs text-gray-700 dark:border-neutral-800 dark:text-gray-300 cursor-pointer">
+            <label className="flex items-center justify-between gap-3 border-t border-border pt-3 text-xs text-foreground cursor-pointer">
               <span>Review autopilot leads before saving</span>
               <input
                 type="checkbox"
                 checked={Boolean(prefs?.reviewAutopilotLeads)}
                 disabled={prefsMutation.isPending}
                 onChange={(e) => prefsMutation.mutate(e.target.checked)}
-                className="h-4 w-4 accent-indigo-600"
+                className="h-4 w-4 accent-brand"
               />
             </label>
           )}
@@ -445,16 +447,16 @@ export default function SettingsPage() {
       )}
 
       {FEATURE_AUTOPILOT && (
-        <section className="rounded-lg border border-gray-200 bg-white p-4 space-y-4 dark:border-neutral-800 dark:bg-neutral-900">
+        <section className="rounded-xl border border-border bg-card p-4 shadow-card space-y-4">
           <div className="flex items-center justify-between gap-2">
             <div>
-              <h2 className="text-sm font-semibold">SMTP Email Digest</h2>
-              <p className="text-xs text-gray-500 dark:text-gray-400">
+              <h2 className="text-[13.5px] font-semibold tracking-[-0.01em]">SMTP Email Digest</h2>
+              <p className="text-[12px] leading-5 text-muted-foreground">
                 Used for Autopilot morning digests. Credentials are stored
                 server-side and never exposed to the browser.
               </p>
             </div>
-            <span className="text-xs font-medium text-gray-600 dark:text-gray-300">
+            <span className="text-xs font-medium text-muted-foreground">
               {smtpStatus?.configured ? "Configured" : "Not configured"}
             </span>
           </div>
@@ -467,7 +469,7 @@ export default function SettingsPage() {
             className="grid grid-cols-1 gap-3 sm:grid-cols-2"
           >
             <div>
-              <label className="block text-[11px] text-gray-500 mb-1">
+              <label className="block text-[11.5px] font-medium text-muted-foreground mb-1">
                 SMTP Host
               </label>
               <Input
@@ -479,7 +481,7 @@ export default function SettingsPage() {
             </div>
             <div className="flex gap-2">
               <div className="flex-1">
-                <label className="block text-[11px] text-gray-500 mb-1">
+                <label className="block text-[11.5px] font-medium text-muted-foreground mb-1">
                   Port
                 </label>
                 <Input
@@ -490,18 +492,18 @@ export default function SettingsPage() {
                   required
                 />
               </div>
-              <label className="flex items-center gap-1.5 pt-5 text-xs text-gray-600 dark:text-gray-300 cursor-pointer">
+              <label className="flex items-center gap-1.5 pt-5 text-[12px] leading-5 text-muted-foreground cursor-pointer">
                 <input
                   type="checkbox"
                   checked={secure}
                   onChange={(e) => setSecure(e.target.checked)}
-                  className="h-3.5 w-3.5 accent-indigo-600"
+                  className="h-3.5 w-3.5 accent-brand"
                 />
                 SSL/TLS
               </label>
             </div>
             <div>
-              <label className="block text-[11px] text-gray-500 mb-1">
+              <label className="block text-[11.5px] font-medium text-muted-foreground mb-1">
                 SMTP Username
               </label>
               <Input
@@ -512,7 +514,7 @@ export default function SettingsPage() {
               />
             </div>
             <div>
-              <label className="block text-[11px] text-gray-500 mb-1">
+              <label className="block text-[11.5px] font-medium text-muted-foreground mb-1">
                 SMTP Password / App Password
               </label>
               <Input
@@ -526,7 +528,7 @@ export default function SettingsPage() {
               />
             </div>
             <div>
-              <label className="block text-[11px] text-gray-500 mb-1">
+              <label className="block text-[11.5px] font-medium text-muted-foreground mb-1">
                 From Email
               </label>
               <Input
@@ -538,7 +540,7 @@ export default function SettingsPage() {
               />
             </div>
             <div>
-              <label className="block text-[11px] text-gray-500 mb-1">
+              <label className="block text-[11.5px] font-medium text-muted-foreground mb-1">
                 From Name (optional)
               </label>
               <Input
@@ -548,7 +550,7 @@ export default function SettingsPage() {
               />
             </div>
             <div>
-              <label className="block text-[11px] text-gray-500 mb-1">
+              <label className="block text-[11.5px] font-medium text-muted-foreground mb-1">
                 Daily Send Cap (emails/day)
               </label>
               <Input
@@ -560,7 +562,7 @@ export default function SettingsPage() {
               />
             </div>
             <div>
-              <label className="block text-[11px] text-gray-500 mb-1">
+              <label className="block text-[11.5px] font-medium text-muted-foreground mb-1">
                 Delay Between Sends (seconds)
               </label>
               <Input
@@ -572,13 +574,13 @@ export default function SettingsPage() {
               />
             </div>
 
-            <div className="sm:col-span-2 border-t border-gray-100 pt-3 dark:border-neutral-800">
-              <p className="text-xs font-medium text-gray-700 dark:text-gray-300 mb-2">
+            <div className="sm:col-span-2 border-t border-border pt-3">
+              <p className="text-xs font-medium text-foreground mb-2">
                 IMAP Reply Detection (optional)
               </p>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="block text-[11px] text-gray-500 mb-1">
+                  <label className="block text-[11.5px] font-medium text-muted-foreground mb-1">
                     IMAP Host
                   </label>
                   <Input
@@ -588,7 +590,7 @@ export default function SettingsPage() {
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] text-gray-500 mb-1">
+                  <label className="block text-[11.5px] font-medium text-muted-foreground mb-1">
                     IMAP Port
                   </label>
                   <Input
@@ -599,7 +601,7 @@ export default function SettingsPage() {
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] text-gray-500 mb-1">
+                  <label className="block text-[11.5px] font-medium text-muted-foreground mb-1">
                     IMAP Username (defaults to SMTP user)
                   </label>
                   <Input
@@ -609,7 +611,7 @@ export default function SettingsPage() {
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] text-gray-500 mb-1">
+                  <label className="block text-[11.5px] font-medium text-muted-foreground mb-1">
                     IMAP Password (defaults to SMTP pass)
                   </label>
                   <Input
@@ -640,7 +642,7 @@ export default function SettingsPage() {
               e.preventDefault();
               if (testEmail.trim()) testSmtpMutation.mutate();
             }}
-            className="flex flex-wrap items-center gap-2 border-t border-gray-100 pt-3 dark:border-neutral-800"
+            className="flex flex-wrap items-center gap-2 border-t border-border pt-3"
           >
             <Input
               type="email"
@@ -663,7 +665,7 @@ export default function SettingsPage() {
           {smtpTestError && (
             <div
               role="alert"
-              className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-900/60 dark:bg-red-950/30 dark:text-red-300"
+              className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 dark:bg-red-950/30 dark:text-red-300"
             >
               <strong>SMTP Error:</strong> {smtpTestError}
             </div>
@@ -671,7 +673,7 @@ export default function SettingsPage() {
           {smtpTestSuccess && (
             <div
               role="status"
-              className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/30 dark:text-emerald-300"
+              className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800 dark:bg-emerald-950/30 dark:text-emerald-300"
             >
               {smtpTestSuccess}
             </div>
@@ -679,12 +681,12 @@ export default function SettingsPage() {
         </section>
       )}
 
-      <section className="rounded-lg border border-gray-200 bg-white p-4 space-y-2 dark:border-neutral-800 dark:bg-neutral-900">
-        <h2 className="text-sm font-semibold">Connected services</h2>
+      <section className="rounded-xl border border-border bg-card p-4 shadow-card space-y-2">
+        <h2 className="text-[13.5px] font-semibold tracking-[-0.01em]">Connected services</h2>
         {!health ? (
-          <p className="text-xs text-gray-500">Checking...</p>
+          <p className="text-[12px] leading-5 text-muted-foreground">Checking...</p>
         ) : (
-          <ul className="divide-y divide-gray-100 text-xs dark:divide-neutral-800">
+          <ul className="divide-y divide-border text-xs">
             <li className="flex justify-between py-1.5">
               <span>MongoDB</span>
               <span className="font-medium">
@@ -694,7 +696,7 @@ export default function SettingsPage() {
             {Object.entries(health.connectors).map(([k, ok]) => (
               <li key={k} className="flex justify-between py-1.5">
                 <span>{k}</span>
-                <span className="text-gray-600 dark:text-gray-400">
+                <span className="text-muted-foreground">
                   {ok ? "Enabled" : "Disabled"}
                 </span>
               </li>
