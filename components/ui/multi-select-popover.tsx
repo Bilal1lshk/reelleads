@@ -191,27 +191,27 @@ export function MultiSelectPopover({
         aria-haspopup="dialog"
         onClick={() => setOpen(!open)}
         className={cn(
-          "flex h-9 w-full items-center justify-between gap-2 rounded-[8px] border border-gray-200 bg-white px-3 text-left text-sm transition-colors",
-          "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-1",
-          "dark:border-neutral-800 dark:bg-neutral-950",
+          "flex h-9 w-full items-center justify-between gap-2 rounded-xl border border-border bg-card px-3 text-left text-sm transition-colors",
+          "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:ring-offset-1",
+          " ",
           disabled
-            ? "cursor-not-allowed bg-gray-50 text-gray-400 dark:bg-neutral-900 dark:text-neutral-500"
-            : "cursor-pointer hover:bg-gray-50 dark:hover:bg-neutral-900"
+            ? "cursor-not-allowed bg-muted/50 text-muted-foreground/60  "
+            : "cursor-pointer hover:bg-muted/50 "
         )}
       >
         <span
           className={cn(
             "truncate",
             selected.length === 0
-              ? "text-gray-400 dark:text-neutral-500"
-              : "text-gray-900 dark:text-gray-100"
+              ? "text-muted-foreground/60 "
+              : "text-foreground "
           )}
         >
           {summaryText}
         </span>
         <ChevronDown
           className={cn(
-            "h-4 w-4 shrink-0 text-gray-400 transition-transform",
+            "h-4 w-4 shrink-0 text-muted-foreground/60 transition-transform",
             open && "rotate-180"
           )}
           aria-hidden="true"
@@ -224,12 +224,12 @@ export function MultiSelectPopover({
           role="dialog"
           aria-label={ariaLabel || placeholder}
           onKeyDown={handlePopoverKeyDown}
-          className="absolute left-0 right-0 z-50 mt-1.5 flex max-h-[280px] flex-col overflow-hidden rounded-[8px] border border-gray-200 bg-white shadow-sm dark:border-neutral-800 dark:bg-neutral-900"
+          className="absolute left-0 right-0 z-50 mt-1.5 flex max-h-[280px] flex-col overflow-hidden rounded-xl border border-border bg-card shadow-sm  "
         >
           {/* Search input */}
-          <div className="flex items-center gap-2 border-b border-gray-200 px-3 py-2 dark:border-neutral-800">
+          <div className="flex items-center gap-2 border-b border-border px-3 py-2 ">
             <Search
-              className="h-3.5 w-3.5 shrink-0 text-gray-400"
+              className="h-3.5 w-3.5 shrink-0 text-muted-foreground/60"
               aria-hidden="true"
             />
             <input
@@ -239,19 +239,19 @@ export function MultiSelectPopover({
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search countries..."
               aria-label="Search countries"
-              className="w-full bg-transparent text-sm text-gray-900 placeholder:text-gray-400 focus:outline-none dark:text-gray-100 dark:placeholder:text-neutral-500"
+              className="w-full bg-transparent text-sm text-foreground placeholder:text-muted-foreground/60 focus:outline-none  "
             />
           </div>
 
           {/* Quick regions + Select all / Clear */}
-          <div className="flex flex-wrap items-center justify-between gap-1.5 border-b border-gray-100 bg-gray-50/70 px-2.5 py-1.5 dark:border-neutral-800 dark:bg-neutral-950/60">
+          <div className="flex flex-wrap items-center justify-between gap-1.5 border-b border-border bg-muted/50 px-2.5 py-1.5  /60">
             <div className="flex flex-wrap items-center gap-1">
               {regions.map((region) => (
                 <button
                   key={region.label}
                   type="button"
                   onClick={() => applyRegion(region.items)}
-                  className="rounded px-1.5 py-0.5 text-[11px] font-medium text-gray-600 hover:bg-gray-200/70 hover:text-gray-900 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-indigo-600 dark:text-gray-300 dark:hover:bg-neutral-800 cursor-pointer"
+                  className="rounded px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground hover:bg-muted/70 hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring/40   cursor-pointer"
                 >
                   {region.label}
                 </button>
@@ -261,14 +261,14 @@ export function MultiSelectPopover({
               <button
                 type="button"
                 onClick={handleSelectAll}
-                className="font-medium text-indigo-600 hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-indigo-600 dark:text-indigo-400 cursor-pointer"
+                className="font-medium text-brand hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring/40  cursor-pointer"
               >
                 Select all
               </button>
               <button
                 type="button"
                 onClick={handleClear}
-                className="font-medium text-gray-500 hover:text-gray-800 hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-indigo-600 dark:text-gray-400 dark:hover:text-gray-200 cursor-pointer"
+                className="font-medium text-muted-foreground hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring/40   cursor-pointer"
               >
                 Clear
               </button>
@@ -278,7 +278,7 @@ export function MultiSelectPopover({
           {conflictNote && (
             <div
               role="alert"
-              className="border-b border-red-100 bg-red-50 px-3 py-1.5 text-xs text-red-600 dark:border-red-900/40 dark:bg-red-950/30 dark:text-red-400"
+              className="border-b border-red-100 bg-red-50 px-3 py-1.5 text-xs text-red-600   "
             >
               {conflictNote}
             </div>
@@ -291,7 +291,7 @@ export function MultiSelectPopover({
             className="hover-thin-scrollbar flex-1 overflow-y-auto p-1"
           >
             {sortedFilteredItems.length === 0 ? (
-              <p className="px-3 py-4 text-center text-xs text-gray-500 dark:text-gray-400">
+              <p className="px-3 py-4 text-center text-xs text-muted-foreground ">
                 No matching countries.
               </p>
             ) : (
@@ -306,11 +306,11 @@ export function MultiSelectPopover({
                     aria-selected={isSelected}
                     onClick={() => toggleItem(item)}
                     className={cn(
-                      "flex w-full items-center justify-between gap-2 rounded-[6px] px-2.5 py-1.5 text-left text-sm transition-colors",
-                      "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600",
+                      "flex w-full items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-left text-sm transition-colors",
+                      "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40",
                       isBlocked && !isSelected
-                        ? "cursor-not-allowed text-gray-400 hover:bg-red-50/60 dark:text-neutral-500"
-                        : "cursor-pointer text-gray-800 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-neutral-800"
+                        ? "cursor-not-allowed text-muted-foreground/60 hover:bg-red-50/60 "
+                        : "cursor-pointer text-foreground hover:bg-muted/50  "
                     )}
                   >
                     <span className="flex items-center gap-2 truncate">
@@ -319,8 +319,8 @@ export function MultiSelectPopover({
                         className={cn(
                           "flex h-4 w-4 shrink-0 items-center justify-center rounded-[4px] border",
                           isSelected
-                            ? "border-indigo-600 bg-indigo-600 text-white"
-                            : "border-gray-300 bg-white dark:border-neutral-700 dark:bg-neutral-950"
+                            ? "border-brand bg-brand text-white"
+                            : "border-input bg-card  "
                         )}
                       >
                         {isSelected && <Check className="h-3 w-3" />}
@@ -328,7 +328,7 @@ export function MultiSelectPopover({
                       <span className="truncate">{item}</span>
                     </span>
                     {isBlocked && !isSelected && (
-                      <span className="shrink-0 text-[11px] text-gray-400">
+                      <span className="shrink-0 text-[11px] text-muted-foreground/60">
                         Excluded
                       </span>
                     )}

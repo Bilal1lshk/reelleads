@@ -19,11 +19,13 @@ import {
 import {
   createSavedSearch,
   getHealthStatus,
+  getWorkspaceBusinessProfile,
   saveLeadsToCrm,
   searchLeads,
   type SearchResponse,
 } from "@/lib/api";
 import {
+  DEFAULT_BUSINESS_PROFILE,
   FEATURE_AUTOPILOT,
   FEATURE_REVIEW_BEFORE_SAVE,
   getClientProfile,
@@ -31,7 +33,7 @@ import {
 import { EUROPE_COUNTRIES, SELECTABLE_COUNTRIES } from "@/lib/countries";
 import { useLeadsStore } from "@/lib/store";
 import { cn, LEAD_TYPE_LABELS, PLATFORM_LABELS } from "@/lib/utils";
-import type { Lead, LeadPlatform, LeadType } from "@/types/lead";
+import type { CompanySizeTier, Lead, LeadPlatform, LeadType } from "@/types/lead";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { OptionChip } from "@/components/ui/option-chip";
@@ -190,6 +192,39 @@ function estimateSeconds(sourceCount: number, leadCount: number): string {
   return `About ${adjusted} seconds`;
 }
 
+function StepHeading({
+  step,
+  title,
+  hint,
+  action,
+}: {
+  step?: number;
+  title: string;
+  hint: string;
+  action?: React.ReactNode;
+}) {
+  return (
+    <div className="flex flex-wrap items-start justify-between gap-2">
+      <div className="flex min-w-0 items-start gap-2.5">
+        {step ? (
+          <span className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-foreground text-[10.5px] font-semibold tabular-nums text-background">
+            {step}
+          </span>
+        ) : null}
+        <div className="min-w-0">
+          <h2 className="text-[13.5px] font-semibold tracking-[-0.01em] text-foreground">
+            {title}
+          </h2>
+          <p className="mt-0.5 text-[12px] leading-4 text-muted-foreground">
+            {hint}
+          </p>
+        </div>
+      </div>
+      {action}
+    </div>
+  );
+}
+
 export function LeadSearchForm() {
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -207,15 +242,19 @@ export function LeadSearchForm() {
     staleTime: 60_000,
   });
 
+  const businessProfileQuery = useQuery({
+    queryKey: ["business-profile", workspaceId],
+    queryFn: getWorkspaceBusinessProfile,
+  });
+  const { data: businessProfileData } = businessProfileQuery;
+
   const profile = React.useMemo(
     () => getClientProfile(workspaceId),
     [workspaceId]
   );
 
-  const [niches, setNiches] = React.useState<string[]>(profile.niches);
-  const [clientTypes, setClientTypes] = React.useState<LeadType[]>(
-    profile.clientTypes
-  );
+  const [niches, setNiches] = React.useState<string[]>([]);
+  const [clientTypes, setClientTypes] = React.useState<LeadType[]>([]);
   const [sourceMode, setSourceMode] =
     React.useState<SourcePresetMode>("recommended");
   const [customPlatforms, setCustomPlatforms] = React.useState<LeadPlatform[]>([
@@ -225,7 +264,7 @@ export function LeadSearchForm() {
     "instagram",
     "reddit",
   ]);
-  const [countries, setCountries] = React.useState<string[]>(profile.countries);
+  const [countries, setCountries] = React.useState<string[]>([]);
   const [prevCountriesUndo, setPrevCountriesUndo] = React.useState<
     string[] | null
   >(null);
@@ -234,6 +273,9 @@ export function LeadSearchForm() {
   );
   const [showExcludes, setShowExcludes] = React.useState(false);
   const [city, setCity] = React.useState<string>("");
+  const [keywords, setKeywords] = React.useState<string>("");
+  const [companySize, setCompanySize] = React.useState<CompanySizeTier | "all">("all");
+  const [minScore, setMinScore] = React.useState<number>(0);
   const [count, setCount] = React.useState<10 | 25 | 50 | 100>(50);
 
   const [countriesOpen, setCountriesOpen] = React.useState(false);
@@ -251,6 +293,11 @@ export function LeadSearchForm() {
 
   const [lastSavedSearch, setLastSavedSearch] =
     React.useState<SavedSearchState | null>(null);
+  const savedPresetAvailableRef = React.useRef(false);
+  const profileDefaultsAppliedRef = React.useRef(false);
+  const profileLoadErrorNotifiedRef = React.useRef(false);
+  const [searchPreferencesLoaded, setSearchPreferencesLoaded] =
+    React.useState(false);
 
   const [isSearching, setIsSearching] = React.useState(false);
   const [progressRows, setProgressRows] = React.useState<SourceProgressRow[]>([]);
@@ -276,6 +323,7 @@ export function LeadSearchForm() {
       if (presetRaw) {
         const preset = JSON.parse(presetRaw) as SavedSearchState;
         if (Array.isArray(preset.niches) && preset.niches.length > 0) {
+          savedPresetAvailableRef.current = true;
           setNiches(preset.niches);
           if (Array.isArray(preset.clientTypes)) setClientTypes(preset.clientTypes);
           if (preset.sourceMode) setSourceMode(preset.sourceMode);
@@ -290,8 +338,44 @@ export function LeadSearchForm() {
       }
     } catch {
       // ignore storage errors
+    } finally {
+      setSearchPreferencesLoaded(true);
     }
   }, []);
+
+  React.useEffect(() => {
+    const businessProfile =
+      businessProfileData?.profile ||
+      (businessProfileQuery.isError ? DEFAULT_BUSINESS_PROFILE : undefined);
+    if (
+      !searchPreferencesLoaded ||
+      !businessProfile ||
+      profileDefaultsAppliedRef.current
+    ) {
+      return;
+    }
+
+    profileDefaultsAppliedRef.current = true;
+    if (!savedPresetAvailableRef.current) {
+      setNiches(businessProfile.niches);
+      setClientTypes(businessProfile.clientTypes);
+    }
+  }, [
+    businessProfileData,
+    businessProfileQuery.isError,
+    searchPreferencesLoaded,
+  ]);
+
+  React.useEffect(() => {
+    if (
+      !businessProfileQuery.isError ||
+      profileLoadErrorNotifiedRef.current
+    ) {
+      return;
+    }
+    profileLoadErrorNotifiedRef.current = true;
+    notify("Could not load saved business details. Using default lead filters.", "error");
+  }, [businessProfileQuery.isError, notify]);
 
   const isSourceConfigured = React.useCallback(
     (platform: LeadPlatform): boolean => {
@@ -382,12 +466,12 @@ export function LeadSearchForm() {
   };
 
   const handleReset = () => {
-    setNiches(profile.niches);
-    setClientTypes(profile.clientTypes);
+    setNiches([]);
+    setClientTypes([]);
     setSourceMode("recommended");
     setCustomPlatforms(["exa", "linkedin", "youtube", "instagram", "reddit"]);
-    setCountries(profile.countries);
-    setExcludedCountries(profile.excludedCountries);
+    setCountries([]);
+    setExcludedCountries([]);
     setCity("");
     setCount(50);
     setPrevCountriesUndo(null);
@@ -409,9 +493,10 @@ export function LeadSearchForm() {
   const disabledReason = React.useMemo(() => {
     if (niches.length === 0) return "Add at least one niche";
     if (clientTypes.length === 0) return "Select at least one client type";
+    if (countries.length === 0) return "Select at least one country";
     if (activePlatforms.length === 0) return "Select at least one source";
     return null;
-  }, [activePlatforms.length, clientTypes.length, niches.length]);
+  }, [activePlatforms.length, clientTypes.length, countries.length, niches.length]);
 
   const runSearch = async (override?: Partial<SavedSearchState>) => {
     const useNiches = override?.niches ?? niches;
@@ -424,6 +509,7 @@ export function LeadSearchForm() {
     if (
       useNiches.length === 0 ||
       useClientTypes.length === 0 ||
+      useCountries.length === 0 ||
       activePlatforms.length === 0
     ) {
       return;
@@ -484,8 +570,11 @@ export function LeadSearchForm() {
       const res = await searchLeads(
         {
           workspaceId,
-          offer: profile.offer,
+          offer: businessProfileData?.profile.offer || profile.offer,
           niche: useNiches.join(", "),
+          keywords: keywords.trim() || undefined,
+          companySize,
+          minScore: minScore > 0 ? minScore : undefined,
           clientTypes: useClientTypes,
           platforms: activePlatforms,
           country: useCountries[0] || "all",
@@ -711,8 +800,8 @@ export function LeadSearchForm() {
   return (
     <div className="space-y-6">
       {lastSavedSearch && !isSearching && !lastResult && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-[8px] border border-gray-200 bg-white px-4 py-2.5 text-xs dark:border-neutral-800 dark:bg-neutral-900">
-          <span className="text-gray-600 dark:text-gray-300">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-card px-4 py-2.5 text-[12px] shadow-card">
+          <span className="text-muted-foreground ">
             Last search: {lastSavedSearch.niches.slice(0, 3).join(", ")}
             {lastSavedSearch.niches.length > 3 ? "…" : ""} ·{" "}
             {lastSavedSearch.count} leads
@@ -720,7 +809,7 @@ export function LeadSearchForm() {
           <button
             type="button"
             onClick={() => applySavedState(lastSavedSearch)}
-            className="min-h-[44px] sm:min-h-0 font-medium text-indigo-600 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 rounded px-1 dark:text-indigo-400 cursor-pointer"
+            className="min-h-[44px] sm:min-h-0 font-medium text-brand hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 rounded px-1  cursor-pointer"
           >
             Use last search
           </button>
@@ -731,12 +820,12 @@ export function LeadSearchForm() {
       {(isSearching || progressRows.length > 0 || lastResult || searchError) && (
         <section
           aria-live="polite"
-          className="max-w-[720px] space-y-4 rounded-[8px] border border-gray-200 bg-white p-5 dark:border-neutral-800 dark:bg-neutral-900"
+          className="max-w-[720px] space-y-4 rounded-xl border border-border bg-card p-4 shadow-card sm:p-5"
         >
           {isSearching && (
             <div className="flex items-center justify-between gap-3">
-              <div className="flex items-center gap-2 text-sm font-medium text-gray-900 dark:text-gray-100">
-                <Loader2 className="h-4 w-4 animate-spin text-indigo-600" aria-hidden="true" />
+              <div className="flex items-center gap-2 text-sm font-medium text-foreground ">
+                <Loader2 className="h-4 w-4 animate-spin text-brand" aria-hidden="true" />
                 <span>Searching sources...</span>
               </div>
               <Button
@@ -752,45 +841,45 @@ export function LeadSearchForm() {
           )}
 
           {searchError && (
-            <p className="text-sm text-red-600 dark:text-red-400">
+            <p className="text-sm text-red-600 ">
               {searchError}
             </p>
           )}
 
           {progressRows.length > 0 && (
-            <ul className="divide-y divide-gray-100 text-xs dark:divide-neutral-800">
+            <ul className="divide-y divide-border/60 text-xs ">
               {progressRows.map((row) => (
                 <li
                   key={row.platform}
                   className="flex items-center justify-between gap-3 py-2"
                 >
-                  <span className="font-medium text-gray-800 dark:text-gray-200">
+                  <span className="font-medium text-foreground ">
                     {row.label}
                   </span>
-                  <span className="flex items-center gap-1.5 text-gray-500 dark:text-gray-400">
+                  <span className="flex items-center gap-1.5 text-muted-foreground ">
                     {row.state === "waiting" && (
                       <>
-                        <Clock className="h-3.5 w-3.5 text-gray-400" aria-hidden="true" />
+                        <Clock className="h-3.5 w-3.5 text-muted-foreground/60" aria-hidden="true" />
                         <span>waiting</span>
                       </>
                     )}
                     {row.state === "searching" && (
                       <>
-                        <Loader2 className="h-3.5 w-3.5 animate-spin text-indigo-600" aria-hidden="true" />
+                        <Loader2 className="h-3.5 w-3.5 animate-spin text-brand" aria-hidden="true" />
                         <span>searching</span>
                       </>
                     )}
                     {row.state === "done" && (
                       <>
                         <CheckCircle2 className="h-3.5 w-3.5 text-green-600" aria-hidden="true" />
-                        <span className="text-gray-900 dark:text-gray-100">
+                        <span className="text-foreground ">
                           {row.count ?? 0} found
                         </span>
                       </>
                     )}
                     {row.state === "warning" && (
                       <>
-                        <XCircle className="h-3.5 w-3.5 text-gray-400" aria-hidden="true" />
+                        <XCircle className="h-3.5 w-3.5 text-muted-foreground/60" aria-hidden="true" />
                         <span>{row.message || "skipped"}</span>
                       </>
                     )}
@@ -801,10 +890,10 @@ export function LeadSearchForm() {
           )}
 
           {lastResult && !isSearching && (
-            <div className="space-y-3 border-t border-gray-200 pt-3 dark:border-neutral-800">
+            <div className="space-y-3 border-t border-border pt-3 ">
               {lastResult.leads.length === 0 ? (
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                  <p className="text-sm text-gray-700 dark:text-gray-300">
+                  <p className="text-sm text-foreground ">
                     No leads found. Try more countries or fewer niches.
                   </p>
                   <Button
@@ -818,7 +907,7 @@ export function LeadSearchForm() {
                 </div>
               ) : (
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                  <p className="text-sm font-medium text-gray-900 dark:text-gray-100">
+                  <p className="text-sm font-medium text-foreground ">
                     {FEATURE_REVIEW_BEFORE_SAVE && lastResult.reviewRequired
                       ? `Found ${lastResult.pendingCount ?? previewLeads.length} leads ready for review`
                       : `Added ${lastResult.insertedCount} new leads, ${lastResult.updatedCount} duplicates skipped`}
@@ -863,17 +952,17 @@ export function LeadSearchForm() {
               )}
 
               {previewLeads.length > 0 && (
-                <div className="divide-y divide-gray-100 rounded-[8px] border border-gray-200 bg-gray-50/50 dark:divide-neutral-800 dark:border-neutral-800 dark:bg-neutral-950">
+                <div className="divide-y divide-border/60 rounded-xl border border-border bg-muted/40   ">
                   {previewLeads.slice(0, 10).map((lead) => (
                     <div
                       key={lead.id}
                       className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-xs"
                     >
                       <div className="min-w-0 flex-1">
-                        <p className="truncate font-medium text-gray-900 dark:text-gray-100">
+                        <p className="truncate font-medium text-foreground ">
                           {lead.name}
                         </p>
-                        <p className="truncate text-gray-500 dark:text-gray-400">
+                        <p className="truncate text-muted-foreground ">
                           {[
                             lead.sourcePlatform
                               ? PLATFORM_LABELS[lead.sourcePlatform] || lead.sourcePlatform
@@ -886,7 +975,7 @@ export function LeadSearchForm() {
                         </p>
                       </div>
                       <div className="flex shrink-0 items-center gap-2">
-                        <span className="rounded border border-gray-200 bg-white px-1.5 py-0.5 font-medium tabular-nums text-gray-700 dark:border-neutral-700 dark:bg-neutral-900 dark:text-gray-200">
+                        <span className="rounded border border-border bg-card px-1.5 py-0.5 font-medium tabular-nums text-foreground   ">
                           {lead.score}
                         </span>
                         {lead.sourceUrl && (
@@ -894,7 +983,7 @@ export function LeadSearchForm() {
                             href={lead.sourceUrl}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="font-medium text-indigo-600 hover:underline dark:text-indigo-400"
+                            className="font-medium text-brand hover:underline "
                           >
                             Open
                           </a>
@@ -903,7 +992,7 @@ export function LeadSearchForm() {
                     </div>
                   ))}
                   {previewLeads.length > 10 && (
-                    <div className="px-3 py-2 text-xs text-gray-500 dark:text-gray-400">
+                    <div className="px-3 py-2 text-xs text-muted-foreground ">
                       +{previewLeads.length - 10} more leads fetched
                     </div>
                   )}
@@ -915,28 +1004,25 @@ export function LeadSearchForm() {
       )}
 
       {/* Main layout: 720px steps column + 320px sticky summary */}
-      <div className="flex flex-col gap-8 lg:flex-row lg:items-start">
+      <div className="flex flex-col gap-5 lg:flex-row lg:items-start">
         <form
           onSubmit={(e) => {
             e.preventDefault();
             runSearch();
           }}
           noValidate
-          className="min-w-0 flex-1 max-w-[720px] space-y-8"
+          className="min-w-0 flex-1 max-w-[720px] space-y-4"
         >
           {/* Step 1: What do you do? */}
           <section
             id="step-niches"
-            className="scroll-mt-16 space-y-3 rounded-[8px] border border-gray-200 bg-white p-5 dark:border-neutral-800 dark:bg-neutral-900"
+            className="scroll-mt-16 space-y-3.5 rounded-xl border border-border bg-card p-4 shadow-card sm:p-5  "
           >
-            <div>
-              <h2 className="text-sm font-semibold text-gray-900 dark:text-gray-100">
-                Step 1: What do you do?
-              </h2>
-              <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
-                Add up to 8 niches or content styles you edit for.
-              </p>
-            </div>
+            <StepHeading
+              step={1}
+              title="What do you do?"
+              hint="Add up to 8 niches or content styles you edit for."
+            />
 
             <TagInput
               id="search-niche"
@@ -952,38 +1038,35 @@ export function LeadSearchForm() {
           {/* Step 2: Who do you want as clients? */}
           <section
             id="step-client-types"
-            className="scroll-mt-16 space-y-3 rounded-[8px] border border-gray-200 bg-white p-5 dark:border-neutral-800 dark:bg-neutral-900"
+            className="scroll-mt-16 space-y-3.5 rounded-xl border border-border bg-card p-4 shadow-card sm:p-5  "
           >
-            <div className="flex flex-wrap items-start justify-between gap-2">
-              <div>
-                <h2 className="text-sm font-semibold text-gray-900 dark:text-gray-100">
-                  Step 2: Who do you want as clients?
-                </h2>
-                <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
-                  Choose the buyer profiles to target.
-                </p>
-              </div>
-              <div className="flex items-center gap-3 text-xs">
-                <button
-                  type="button"
-                  disabled={isSearching}
-                  onClick={() =>
-                    setClientTypes(CLIENT_TYPE_OPTIONS.map((o) => o.value))
-                  }
-                  className="font-medium text-indigo-600 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 rounded px-1 dark:text-indigo-400 cursor-pointer"
-                >
-                  Select all
-                </button>
-                <button
-                  type="button"
-                  disabled={isSearching}
-                  onClick={() => setClientTypes([])}
-                  className="font-medium text-gray-500 hover:text-gray-900 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 rounded px-1 dark:text-gray-400 dark:hover:text-gray-200 cursor-pointer"
-                >
-                  Clear
-                </button>
-              </div>
-            </div>
+            <StepHeading
+              step={2}
+              title="Who do you want as clients?"
+              hint="Choose the buyer profiles to target."
+              action={
+                <div className="flex items-center gap-3 text-xs">
+                  <button
+                    type="button"
+                    disabled={isSearching}
+                    onClick={() =>
+                      setClientTypes(CLIENT_TYPE_OPTIONS.map((o) => o.value))
+                    }
+                    className="rounded font-medium text-brand hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 px-1 cursor-pointer"
+                  >
+                    Select all
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isSearching}
+                    onClick={() => setClientTypes([])}
+                    className="rounded font-medium text-muted-foreground hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 px-1 cursor-pointer"
+                  >
+                    Clear
+                  </button>
+                </div>
+              }
+            />
 
             <div
               role="group"
@@ -1006,18 +1089,18 @@ export function LeadSearchForm() {
                       )
                     }
                     className={cn(
-                      "flex min-h-[44px] flex-col items-start rounded-[8px] border p-3 text-left transition-colors",
-                      "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600",
+                      "flex min-h-[44px] flex-col items-start rounded-xl border p-3 text-left transition-colors",
+                      "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40",
                       selected
-                        ? "border-indigo-600 bg-indigo-50/40 dark:border-indigo-500 dark:bg-indigo-950/20"
-                        : "border-gray-200 bg-white hover:border-gray-300 hover:bg-gray-50/60 dark:border-neutral-800 dark:bg-neutral-900 dark:hover:border-neutral-700",
+                        ? "border-brand bg-brand-soft/60  "
+                        : "border-border bg-card hover:border-input hover:bg-muted/40   ",
                       isSearching ? "cursor-not-allowed opacity-60" : "cursor-pointer"
                     )}
                   >
-                    <span className="text-sm font-medium text-gray-900 dark:text-gray-100">
+                    <span className="text-sm font-medium text-foreground ">
                       {opt.label}
                     </span>
-                    <span className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
+                    <span className="mt-0.5 text-xs text-muted-foreground ">
                       {opt.description}
                     </span>
                   </button>
@@ -1029,16 +1112,13 @@ export function LeadSearchForm() {
           {/* Step 3: Where? */}
           <section
             id="step-where"
-            className="scroll-mt-16 space-y-4 rounded-[8px] border border-gray-200 bg-white p-5 dark:border-neutral-800 dark:bg-neutral-900"
+            className="scroll-mt-16 space-y-4 rounded-xl border border-border bg-card p-4 shadow-card sm:p-5  "
           >
-            <div>
-              <h2 className="text-sm font-semibold text-gray-900 dark:text-gray-100">
-                Step 3: Where?
-              </h2>
-              <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
-                Pick target countries or leave empty to search worldwide.
-              </p>
-            </div>
+            <StepHeading
+              step={3}
+              title="Where are they?"
+              hint="Pick target countries or leave empty to search worldwide."
+            />
 
             {/* Quick presets */}
             <div className="flex flex-wrap items-center gap-1.5">
@@ -1065,7 +1145,7 @@ export function LeadSearchForm() {
                   type="button"
                   disabled={isSearching}
                   onClick={() => applyCountryPreset(preset.items)}
-                  className="inline-flex min-h-[44px] sm:min-h-[28px] items-center rounded-[6px] border border-gray-200 bg-gray-50 px-2.5 text-xs font-medium text-gray-700 hover:bg-gray-100 hover:text-gray-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 dark:border-neutral-800 dark:bg-neutral-950 dark:text-gray-300 dark:hover:bg-neutral-800 cursor-pointer"
+                  className="inline-flex min-h-[44px] sm:min-h-[28px] items-center rounded-md border border-border bg-muted/50 px-2.5 text-xs font-medium text-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40     cursor-pointer"
                 >
                   {preset.label}
                 </button>
@@ -1074,7 +1154,7 @@ export function LeadSearchForm() {
                 <button
                   type="button"
                   onClick={handleUndoCountries}
-                  className="min-h-[44px] sm:min-h-[28px] px-2 text-xs font-medium text-indigo-600 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 rounded dark:text-indigo-400 cursor-pointer"
+                  className="min-h-[44px] sm:min-h-[28px] px-2 text-xs font-medium text-brand hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 rounded  cursor-pointer"
                 >
                   Undo
                 </button>
@@ -1101,7 +1181,7 @@ export function LeadSearchForm() {
                 ariaLabel="Countries"
               />
 
-              <p className="text-xs text-gray-500 dark:text-gray-400">
+              <p className="text-xs text-muted-foreground ">
                 {countries.length === 0
                   ? "All countries selected"
                   : `${countries.length} ${
@@ -1121,12 +1201,12 @@ export function LeadSearchForm() {
             </div>
 
             {/* Collapsible Exclude countries */}
-            <div className="border-t border-gray-100 pt-3 dark:border-neutral-800">
+            <div className="border-t border-border pt-3 ">
               <button
                 type="button"
                 aria-expanded={showExcludes}
                 onClick={() => setShowExcludes((v) => !v)}
-                className="inline-flex min-h-[44px] sm:min-h-0 items-center gap-1 text-xs font-medium text-gray-600 hover:text-gray-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 rounded px-1 dark:text-gray-400 dark:hover:text-gray-200 cursor-pointer"
+                className="inline-flex min-h-[44px] sm:min-h-0 items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 rounded px-1   cursor-pointer"
               >
                 {showExcludes ? (
                   <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
@@ -1170,10 +1250,10 @@ export function LeadSearchForm() {
             </div>
 
             {/* City */}
-            <div className="space-y-1.5 border-t border-gray-100 pt-3 dark:border-neutral-800">
+            <div className="space-y-1.5 border-t border-border pt-3 ">
               <label
                 htmlFor="search-city"
-                className="block text-xs font-medium text-gray-600 dark:text-gray-400"
+                className="block text-xs font-medium text-muted-foreground "
               >
                 City
               </label>
@@ -1183,9 +1263,9 @@ export function LeadSearchForm() {
                 onChange={(e) => setCity(e.target.value)}
                 placeholder="e.g. London, Dubai, New York"
                 disabled={isSearching}
-                className="h-9 rounded-[8px] border-gray-200 text-sm focus-visible:ring-indigo-600"
+                className="h-9 rounded-xl border-border text-sm focus-visible:ring-ring/40"
               />
-              <p className="text-xs text-gray-500 dark:text-gray-400">
+              <p className="text-xs text-muted-foreground ">
                 Optional. Narrows results to one city.
               </p>
             </div>
@@ -1194,16 +1274,13 @@ export function LeadSearchForm() {
           {/* Sources */}
           <section
             id="step-sources"
-            className="scroll-mt-16 space-y-3 rounded-[8px] border border-gray-200 bg-white p-5 dark:border-neutral-800 dark:bg-neutral-900"
+            className="scroll-mt-16 space-y-3.5 rounded-xl border border-border bg-card p-4 shadow-card sm:p-5  "
           >
-            <div>
-              <h2 className="text-sm font-semibold text-gray-900 dark:text-gray-100">
-                Sources
-              </h2>
-              <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
-                Choose a preset or pick sources manually.
-              </p>
-            </div>
+            <StepHeading
+              step={4}
+              title="Which sources should we scan?"
+              hint="Choose a preset or pick sources manually."
+            />
 
             <PresetCards
               options={SOURCE_PRESET_OPTIONS}
@@ -1241,18 +1318,18 @@ export function LeadSearchForm() {
               </div>
             )}
 
-            <p className="text-xs text-gray-600 dark:text-gray-300">
+            <p className="text-xs text-muted-foreground ">
               Searching: {activePlatformLabels || "No sources selected"}
             </p>
 
             {unavailablePlatforms.length > 0 && (
-              <p className="text-xs text-gray-500 dark:text-gray-400">
+              <p className="text-xs text-muted-foreground ">
                 {unavailablePlatforms
                   .map((p) => `${p.label} is off: API key missing`)
                   .join(" · ")}{" "}
                 <Link
                   href="/settings"
-                  className="font-medium text-indigo-600 hover:underline dark:text-indigo-400"
+                  className="font-medium text-brand hover:underline "
                 >
                   Fix in Settings
                 </Link>
@@ -1263,16 +1340,13 @@ export function LeadSearchForm() {
           {/* Step 4: How many leads? */}
           <section
             id="step-count"
-            className="scroll-mt-16 space-y-3 rounded-[8px] border border-gray-200 bg-white p-5 dark:border-neutral-800 dark:bg-neutral-900"
+            className="scroll-mt-16 space-y-3.5 rounded-xl border border-border bg-card p-4 shadow-card sm:p-5  "
           >
-            <div>
-              <h2 className="text-sm font-semibold text-gray-900 dark:text-gray-100">
-                Step 4: How many leads?
-              </h2>
-              <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
-                More leads take longer. 50 usually takes 30 to 60 seconds.
-              </p>
-            </div>
+            <StepHeading
+              step={5}
+              title="How many leads?"
+              hint="More leads take longer. 50 usually takes 30 to 60 seconds."
+            />
 
             <SegmentedControl
               ariaLabel="Number of leads"
@@ -1281,6 +1355,69 @@ export function LeadSearchForm() {
               onChange={(val) => setCount(val)}
               disabled={isSearching}
             />
+
+            <div className="grid grid-cols-1 gap-3 border-t border-border pt-3 sm:grid-cols-3 ">
+              <div>
+                <label
+                  htmlFor="search-keywords"
+                  className="block text-xs font-medium text-muted-foreground  mb-1"
+                >
+                  Keywords
+                </label>
+                <Input
+                  id="search-keywords"
+                  value={keywords}
+                  onChange={(e) => setKeywords(e.target.value)}
+                  placeholder="e.g. B2B, Shopify, SaaS"
+                  disabled={isSearching}
+                  className="h-8 text-xs"
+                />
+              </div>
+              <div>
+                <label
+                  htmlFor="search-size"
+                  className="block text-xs font-medium text-muted-foreground  mb-1"
+                >
+                  Company size
+                </label>
+                <select
+                  id="search-size"
+                  value={companySize}
+                  onChange={(e) =>
+                    setCompanySize(e.target.value as CompanySizeTier | "all")
+                  }
+                  disabled={isSearching}
+                  className="h-8 w-full rounded-xl border border-border bg-card px-2 text-xs  "
+                >
+                  <option value="all">Any size</option>
+                  <option value="solo">Solo (&lt;5K)</option>
+                  <option value="small">Small (5K–50K)</option>
+                  <option value="medium">Medium (50K–250K)</option>
+                  <option value="large">Large (250K+)</option>
+                </select>
+              </div>
+              <div>
+                <label
+                  htmlFor="search-min-score"
+                  className="block text-xs font-medium text-muted-foreground  mb-1"
+                >
+                  Min score (0–100)
+                </label>
+                <Input
+                  id="search-min-score"
+                  type="number"
+                  min={0}
+                  max={100}
+                  value={minScore || ""}
+                  onChange={(e) =>
+                    setMinScore(Math.max(0, Math.min(100, Number(e.target.value) || 0)))
+                  }
+                  placeholder="0 (no minimum)"
+                  disabled={isSearching}
+                  className="h-8 text-xs"
+                />
+              </div>
+            </div>
           </section>
         </form>
 
@@ -1310,17 +1447,17 @@ export function LeadSearchForm() {
           role="dialog"
           aria-modal="true"
           aria-label="Save this search"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-gray-900/40 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4"
         >
-          <div className="w-full max-w-md rounded-[8px] border border-gray-200 bg-white p-5 space-y-4 dark:border-neutral-800 dark:bg-neutral-900">
+          <div className="w-full max-w-md rounded-xl border border-border bg-card p-5 space-y-4  ">
             <div className="flex items-center justify-between">
-              <h3 className="text-sm font-semibold text-gray-900 dark:text-gray-100">
+              <h3 className="text-sm font-semibold text-foreground ">
                 Save this search
               </h3>
               <button
                 type="button"
                 onClick={() => setSaveSearchOpen(false)}
-                className="text-xs text-gray-500 hover:text-gray-900 dark:text-gray-400 cursor-pointer"
+                className="text-xs text-muted-foreground hover:text-foreground  cursor-pointer"
               >
                 Close
               </button>
@@ -1380,7 +1517,7 @@ export function LeadSearchForm() {
               className="space-y-3 text-xs"
             >
               <div>
-                <label className="block text-gray-500 mb-1">Name</label>
+                <label className="block text-muted-foreground mb-1">Name</label>
                 <Input
                   value={saveName}
                   onChange={(e) => setSaveName(e.target.value)}
@@ -1390,7 +1527,7 @@ export function LeadSearchForm() {
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-gray-500 mb-1">Schedule</label>
+                  <label className="block text-muted-foreground mb-1">Schedule</label>
                   <select
                     value={saveSchedule}
                     onChange={(e) =>
@@ -1398,7 +1535,7 @@ export function LeadSearchForm() {
                         e.target.value as "off" | "daily" | "weekly"
                       )
                     }
-                    className="h-9 w-full rounded-[8px] border border-gray-200 bg-white px-2.5 text-sm dark:border-neutral-800 dark:bg-neutral-950"
+                    className="h-9 w-full rounded-xl border border-border bg-card px-2.5 text-sm  "
                   >
                     <option value="off">Off</option>
                     <option value="daily">Daily</option>
@@ -1406,7 +1543,7 @@ export function LeadSearchForm() {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-gray-500 mb-1">
+                  <label className="block text-muted-foreground mb-1">
                     Run hour (0–23 UTC)
                   </label>
                   <Input
@@ -1420,7 +1557,7 @@ export function LeadSearchForm() {
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-gray-500 mb-1">
+                  <label className="block text-muted-foreground mb-1">
                     Minimum score
                   </label>
                   <Input
@@ -1432,7 +1569,7 @@ export function LeadSearchForm() {
                   />
                 </div>
                 <div>
-                  <label className="block text-gray-500 mb-1">
+                  <label className="block text-muted-foreground mb-1">
                     Digest email (optional)
                   </label>
                   <Input
@@ -1467,15 +1604,15 @@ export function LeadSearchForm() {
           role="dialog"
           aria-modal="true"
           aria-label="Fetched leads"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-gray-900/40 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4"
         >
-          <div className="flex max-h-[85vh] w-full max-w-3xl flex-col overflow-hidden rounded-[8px] border border-gray-200 bg-white dark:border-neutral-800 dark:bg-neutral-900">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-200 px-5 py-3.5 dark:border-neutral-800">
+          <div className="flex max-h-[85vh] w-full max-w-3xl flex-col overflow-hidden rounded-xl border border-border bg-card  ">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-3.5 ">
               <div>
-                <h3 className="text-sm font-semibold text-gray-900 dark:text-gray-100">
+                <h3 className="text-sm font-semibold text-foreground ">
                   Fetched leads ({previewLeads.length})
                 </h3>
-                <p className="text-xs text-gray-500 dark:text-gray-400">
+                <p className="text-xs text-muted-foreground ">
                   Select leads to add to Leads CRM.
                   {addedIds.size > 0 && ` ${addedIds.size} added so far.`}
                 </p>
@@ -1513,16 +1650,16 @@ export function LeadSearchForm() {
                   type="button"
                   aria-label="Close fetched leads"
                   onClick={() => setResultsModalOpen(false)}
-                  className="inline-flex h-8 w-8 items-center justify-center rounded-md text-gray-500 hover:bg-gray-100 hover:text-gray-900 dark:text-gray-400 dark:hover:bg-neutral-800 cursor-pointer"
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground   cursor-pointer"
                 >
                   <X className="h-4 w-4" />
                 </button>
               </div>
             </div>
 
-            <div className="hover-thin-scrollbar flex-1 overflow-y-auto divide-y divide-gray-200 dark:divide-neutral-800">
+            <div className="hover-thin-scrollbar flex-1 overflow-y-auto divide-y divide-gray-200 ">
               {previewLeads.length === 0 ? (
-                <p className="p-6 text-center text-xs text-gray-500 dark:text-gray-400">
+                <p className="p-6 text-center text-xs text-muted-foreground ">
                   No leads remaining in this list.
                 </p>
               ) : (
@@ -1540,17 +1677,17 @@ export function LeadSearchForm() {
                     >
                       <div className="min-w-0 flex-1 space-y-1">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="text-sm font-semibold text-gray-900 dark:text-gray-100">
+                          <span className="text-sm font-semibold text-foreground ">
                             {lead.name}
                           </span>
                           <ScoreBadge score={lead.score} />
-                          <span className="rounded bg-gray-100 px-1.5 py-0.5 text-[11px] font-medium text-gray-700 dark:bg-neutral-800 dark:text-gray-300">
+                          <span className="rounded bg-muted px-1.5 py-0.5 text-[11px] font-medium text-foreground  ">
                             {lead.sourcePlatform
                               ? PLATFORM_LABELS[lead.sourcePlatform] ||
                                 lead.sourcePlatform
                               : "Web"}
                           </span>
-                          <span className="text-[11px] text-gray-500 dark:text-gray-400">
+                          <span className="text-[11px] text-muted-foreground ">
                             {LEAD_TYPE_LABELS[lead.type] || lead.type} ·{" "}
                             {[lead.city, lead.country]
                               .filter((v) => v && v !== "Unknown")
@@ -1559,18 +1696,18 @@ export function LeadSearchForm() {
                         </div>
 
                         {lead.whyThisLead && (
-                          <p className="text-gray-600 dark:text-gray-300">
+                          <p className="text-muted-foreground ">
                             {lead.whyThisLead}
                           </p>
                         )}
 
                         {lead.sourceSnippet && (
-                          <p className="line-clamp-2 text-[11px] text-gray-500 dark:text-gray-400">
+                          <p className="line-clamp-2 text-[11px] text-muted-foreground ">
                             {lead.sourceSnippet}
                           </p>
                         )}
 
-                        <div className="flex flex-wrap items-center gap-3 pt-0.5 text-[11px] text-gray-600 dark:text-gray-300">
+                        <div className="flex flex-wrap items-center gap-3 pt-0.5 text-[11px] text-muted-foreground ">
                           {lead.email && <span>Email: {lead.email}</span>}
                           {lead.whatsapp && (
                             <span>WhatsApp: {lead.whatsapp}</span>
@@ -1581,7 +1718,7 @@ export function LeadSearchForm() {
                               href={lead.sourceUrl}
                               target="_blank"
                               rel="noreferrer"
-                              className="inline-flex items-center gap-1 text-indigo-600 hover:underline dark:text-indigo-400"
+                              className="inline-flex items-center gap-1 text-brand hover:underline "
                             >
                               View source
                               <ExternalLink className="h-3 w-3" />

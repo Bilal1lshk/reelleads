@@ -19,6 +19,8 @@ import {
 import { PLATFORM_LABELS } from "@/lib/utils";
 import type { Lead, LeadPlatform, LeadType } from "@/types/lead";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { PageHeader } from "@/components/ui/page-header";
 import {
   Card,
   CardContent,
@@ -205,41 +207,32 @@ export default function LeadDatabasePage() {
   };
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-lg font-semibold tracking-tight text-gray-900 dark:text-gray-100">
-            Import / Export
-          </h1>
-          <p className="text-xs text-gray-500 dark:text-gray-400">
-            Add individual leads or bulk import from CSV, Apollo, Clay, or LinkedIn.
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <a
-            href="/api/leads/export"
-            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3 text-xs font-medium text-gray-700 hover:bg-gray-50 dark:border-neutral-800 dark:bg-neutral-900 dark:text-gray-200 dark:hover:bg-neutral-800"
-          >
-            <Download className="h-3.5 w-3.5" />
-            Export CSV
-          </a>
-          <div className="inline-flex h-8 items-center gap-2 rounded-lg border border-gray-200 bg-white px-3 text-xs font-medium dark:border-neutral-800 dark:bg-neutral-900">
-            <Database className="h-3.5 w-3.5 text-gray-500" />
-            {health?.mongodb.connected ? (
-              <span className="flex items-center gap-1.5 text-gray-700 dark:text-gray-300">
-                <span className="h-2 w-2 rounded-full bg-green-600" />
-                Connected
-              </span>
-            ) : (
-              <span className="flex items-center gap-1.5 text-gray-700 dark:text-gray-300">
-                <span className="h-2 w-2 rounded-full bg-amber-500" />
-                {health?.mongodb.configured ? "DB Error" : "Not configured"}
-              </span>
-            )}
-          </div>
-        </div>
-      </div>
+    <div className="mx-auto max-w-5xl space-y-5">
+      <PageHeader
+        title="Import / export"
+        description="Add individual leads or bulk import from CSV, Apollo, Clay, or LinkedIn."
+        actions={
+          <>
+            <Button variant="outline" size="sm" asChild>
+              <a href="/api/leads/export">
+                <Download className="h-3.5 w-3.5" strokeWidth={1.8} />
+                Export CSV
+              </a>
+            </Button>
+            <Badge
+              variant={health?.mongodb.connected ? "success" : "warning"}
+              className="h-8 gap-1.5 px-2.5"
+            >
+              <Database className="h-3.5 w-3.5" strokeWidth={1.8} />
+              {health?.mongodb.connected
+                ? "Database connected"
+                : health?.mongodb.configured
+                  ? "Database error"
+                  : "Not configured"}
+            </Badge>
+          </>
+        }
+      />
 
       <div className="grid gap-5 lg:grid-cols-2">
         {/* Quick-add */}
@@ -316,7 +309,7 @@ export default function LeadDatabasePage() {
           </CardHeader>
           <CardContent className="space-y-3">
             <div className="flex flex-wrap items-center gap-2.5">
-              <label className="inline-flex h-8 cursor-pointer items-center gap-2 rounded-lg border border-gray-200 bg-white px-3 text-xs font-medium text-gray-700 hover:bg-gray-50 dark:border-neutral-800 dark:bg-neutral-950 dark:text-gray-200">
+              <label className="inline-flex h-8 cursor-pointer items-center gap-2 rounded-lg border border-border bg-card px-3 text-xs font-medium text-foreground hover:bg-muted/50">
                 <Upload className="h-3.5 w-3.5" />
                 Choose CSV
                 <input
@@ -388,7 +381,7 @@ export default function LeadDatabasePage() {
           <CardContent className="p-0">
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
-                <thead className="border-y border-gray-200 bg-gray-50 text-[11px] font-medium text-gray-500 dark:border-neutral-800 dark:bg-neutral-950 dark:text-gray-400">
+                <thead className="border-y border-border bg-muted/50 text-[11px] font-medium text-muted-foreground">
                   <tr>
                     <th className="px-4 py-2">Name</th>
                     <th className="px-4 py-2">Contact</th>
@@ -397,24 +390,24 @@ export default function LeadDatabasePage() {
                     <th className="px-4 py-2">Budget</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-gray-100 dark:divide-neutral-800">
+                <tbody className="divide-y divide-border">
                   {queuedLeads.slice(0, 50).map((row) => (
                     <tr key={row.id}>
-                      <td className="px-4 py-2.5 font-medium text-gray-900 dark:text-gray-100">
+                      <td className="px-4 py-2.5 font-medium text-foreground">
                         {row.name}
                       </td>
-                      <td className="px-4 py-2.5 text-gray-600 dark:text-gray-300">
+                      <td className="px-4 py-2.5 text-muted-foreground">
                         {[row.email, row.whatsapp, row.instagram]
                           .filter(Boolean)
                           .join(" · ") || "—"}
                       </td>
-                      <td className="px-4 py-2.5 text-gray-500 dark:text-gray-400">
+                      <td className="px-4 py-2.5 text-muted-foreground">
                         {row.location}
                       </td>
-                      <td className="px-4 py-2.5 text-gray-500 dark:text-gray-400">
+                      <td className="px-4 py-2.5 text-muted-foreground">
                         {row.platform}
                       </td>
-                      <td className="px-4 py-2.5 text-gray-500 dark:text-gray-400">
+                      <td className="px-4 py-2.5 text-muted-foreground">
                         {row.budget || "—"}
                       </td>
                     </tr>
@@ -422,7 +415,7 @@ export default function LeadDatabasePage() {
                 </tbody>
               </table>
               {queuedLeads.length > 50 && (
-                <p className="border-t border-gray-100 px-4 py-2 text-[11px] text-gray-500 dark:border-neutral-800 dark:text-gray-400">
+                <p className="border-t border-border px-4 py-2 text-[11px] text-muted-foreground">
                   Showing first 50 of {queuedLeads.length} rows.
                 </p>
               )}
@@ -451,7 +444,7 @@ export default function LeadDatabasePage() {
             </Link>
           </CardHeader>
           <CardContent className="p-0">
-            <div className="divide-y divide-gray-100 dark:divide-neutral-800">
+            <div className="divide-y divide-border">
               {importedLeads.slice(0, 30).map((lead) => (
                 <div
                   key={lead.id}
@@ -459,18 +452,18 @@ export default function LeadDatabasePage() {
                 >
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
-                      <span className="font-medium text-gray-900 dark:text-gray-100">
+                      <span className="font-medium text-foreground">
                         {lead.name}
                       </span>
                       <ScoreBadge score={lead.score} />
                     </div>
-                    <p className="truncate text-[11px] text-gray-500 dark:text-gray-400">
+                    <p className="truncate text-[11px] text-muted-foreground">
                       {[lead.email, lead.whatsapp, lead.instagram, lead.city]
                         .filter(Boolean)
                         .join(" · ") || "Saved"}
                     </p>
                   </div>
-                  <span className="shrink-0 text-[11px] text-gray-500 dark:text-gray-400">
+                  <span className="shrink-0 text-[11px] text-muted-foreground">
                     {lead.sourcePlatform
                       ? PLATFORM_LABELS[lead.sourcePlatform] || lead.sourcePlatform
                       : "Imported"}
@@ -483,7 +476,7 @@ export default function LeadDatabasePage() {
       )}
 
       {queuedLeads.length === 0 && importedLeads.length === 0 && (
-        <div className="rounded-lg border border-dashed border-gray-200 bg-white p-6 text-center text-xs text-gray-500 dark:border-neutral-800 dark:bg-neutral-900 dark:text-gray-400">
+        <div className="rounded-lg border border-dashed border-border bg-card p-6 text-center text-xs text-muted-foreground">
           Paste or upload a CSV above to preview the leads that will be imported here.
         </div>
       )}

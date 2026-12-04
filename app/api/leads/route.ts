@@ -1,11 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requireAuth } from "@/lib/auth";
 import { parseRawTextToLead } from "@/lib/connectors/importer";
-import { computeLeadScore } from "@/lib/connectors/scoring";
+import { buildMatchReasons, computeLeadScore } from "@/lib/connectors/scoring";
 import {
   buildDedupeKey,
   getLeadsCollection,
   isMongoConfigured,
 } from "@/lib/mongodb";
+import { normalizeCompanyName, normalizeDomain } from "@/lib/quality/dedupe";
+import { verifyEmailAddress } from "@/lib/quality/email-verify";
 import { getCountryVariants, stripPersonalNames } from "@/lib/utils";
 import { createLeadSchema } from "@/lib/validation";
 
@@ -30,9 +33,17 @@ const SORTABLE_FIELDS = new Set([
 ]);
 
 export async function GET(req: NextRequest) {
+  const auth = await requireAuth();
+  if (!auth.ok) return auth.response;
+  const workspaceId = auth.user.userId;
+
   const { searchParams } = req.nextUrl;
-  const workspaceId = searchParams.get("workspaceId")?.trim() || "";
   const search = searchParams.get("search")?.trim() || "";
+  const niche = searchParams.get("niche")?.trim() || "";
+  const location = searchParams.get("location")?.trim() || "";
+  const keywords = searchParams.get("keywords")?.trim() || "";
+  const companySize = searchParams.get("companySize")?.trim() || "all";
+  const emailStatus = searchParams.get("emailStatus")?.trim() || "all";
   const type = searchParams.get("type") || "all";
   const platform = searchParams.get("platform") || "all";
   const country = searchParams.get("country")?.trim() || "all";
@@ -69,16 +80,7 @@ export async function GET(req: NextRequest) {
 
   try {
     const col = await getLeadsCollection();
-    const andClauses: Record<string, unknown>[] = [];
-
-    // Single unified workspace: only filter by workspaceId if a non-default explicit filter is passed
-    if (
-      workspaceId &&
-      workspaceId !== "all" &&
-      workspaceId !== "default"
-    ) {
-      andClauses.push({ workspaceId });
-    }
+    const andClauses: Record<string, unknown>[] = [{ workspaceId }];
 
     if (savedOnly) {
       andClauses.push({ status: { $ne: "new" } });
@@ -88,6 +90,86 @@ export async function GET(req: NextRequest) {
 
     if (type !== "all") andClauses.push({ type });
     if (platform !== "all") andClauses.push({ sourcePlatform: platform });
+
+    if (niche) {
+      const re = { $regex: niche, $options: "i" };
+      andClauses.push({
+        $or: [
+          { niche: re },
+          { name: re },
+          { whyThisLead: re },
+          { sourceSnippet: re },
+          { rawText: re },
+        ],
+      });
+    }
+
+    if (location) {
+      const re = { $regex: location, $options: "i" };
+      andClauses.push({
+        $or: [{ city: re }, { country: re }],
+      });
+    }
+
+    if (keywords) {
+      const terms = keywords
+        .split(/[,\s]+/)
+        .map((t) => t.trim())
+        .filter((t) => t.length >= 2);
+      if (terms.length > 0) {
+        andClauses.push({
+          $or: terms.flatMap((t) => {
+            const re = { $regex: t, $options: "i" };
+            return [
+              { name: re },
+              { niche: re },
+              { whyThisLead: re },
+              { sourceSnippet: re },
+              { rawText: re },
+              { notes: re },
+              { website: re },
+              { tags: re },
+            ];
+          }),
+        });
+      }
+    }
+
+    if (companySize && companySize !== "all") {
+      if (companySize === "solo") {
+        andClauses.push({
+          $or: [
+            { companySize: "solo" },
+            { followers: { $gt: 0, $lt: 5000 } },
+          ],
+        });
+      } else if (companySize === "small") {
+        andClauses.push({
+          $or: [
+            { companySize: "small" },
+            { followers: { $gte: 5000, $lt: 50000 } },
+          ],
+        });
+      } else if (companySize === "medium") {
+        andClauses.push({
+          $or: [
+            { companySize: "medium" },
+            { followers: { $gte: 50000, $lt: 250000 } },
+          ],
+        });
+      } else if (companySize === "large") {
+        andClauses.push({
+          $or: [
+            { companySize: "large" },
+            { followers: { $gte: 250000 } },
+          ],
+        });
+      }
+    }
+
+    if (emailStatus && emailStatus !== "all") {
+      andClauses.push({ "emailVerification.status": emailStatus });
+    }
 
     if (country && country !== "all") {
       const variants = getCountryVariants(country);
@@ -220,6 +302,10 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  const auth = await requireAuth();
+  if (!auth.ok) return auth.response;
+  const workspaceId = auth.user.userId;
+
   try {
     const raw = await req.json();
     const parsed = createLeadSchema.safeParse(raw);
@@ -247,23 +333,33 @@ export async function POST(req: NextRequest) {
       city: body.city,
       country: body.country,
       niche: body.niche,
-      workspaceId: body.workspaceId,
+      workspaceId,
     });
 
-    if (body.email) lead.email = body.email;
+    lead.workspaceId = workspaceId;
+    if (body.email) lead.email = body.email.trim().toLowerCase();
     if (body.whatsapp) lead.whatsapp = body.whatsapp;
     if (body.instagram) lead.instagram = body.instagram;
     if (body.website) lead.website = body.website;
     if (body.budgetSignal) lead.budgetSignal = body.budgetSignal;
     if (body.followers !== undefined) lead.followers = body.followers;
     if (body.tags) lead.tags = body.tags;
+    if (lead.email) {
+      lead.emailVerification = await verifyEmailAddress(lead.email);
+    }
+    lead.domain = normalizeDomain(lead.website) || normalizeDomain(lead.email) || undefined;
+    lead.normalizedName = normalizeCompanyName(lead.name) || undefined;
+    lead.matchReasons = buildMatchReasons(lead);
+    if (lead.matchReasons.length > 0) {
+      lead.whyThisLead = lead.matchReasons.join(", ");
+    }
     lead.score = computeLeadScore(lead);
     lead.dedupeKey = buildDedupeKey(lead);
 
     if (isMongoConfigured()) {
       const col = await getLeadsCollection();
       await col.updateOne(
-        { dedupeKey: lead.dedupeKey },
+        { workspaceId, dedupeKey: lead.dedupeKey },
         { $setOnInsert: lead },
         { upsert: true }
       );

@@ -71,7 +71,7 @@ export async function fetchYouTubeLeads(
     for (const combo of combos) {
       if (ctx?.signal.aborted || channelIds.length >= YOUTUBE_CAP) break;
 
-      const query = [combo.niche, params.city, combo.country]
+      const query = [combo.niche, params.keywords?.trim(), params.city, combo.country]
         .filter(Boolean)
         .join(" ");
       let pageToken: string | undefined;

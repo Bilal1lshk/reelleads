@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requireAuth } from "@/lib/auth";
 import { regenerateLeadMessage } from "@/lib/connectors/scoring";
 import { getLeadsCollection, isMongoConfigured } from "@/lib/mongodb";
 
@@ -6,6 +7,10 @@ export async function POST(
   req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
+  const auth = await requireAuth();
+  if (!auth.ok) return auth.response;
+  const workspaceId = auth.user.userId;
+
   const { id } = await context.params;
 
   if (!isMongoConfigured()) {
@@ -20,7 +25,10 @@ export async function POST(
       clientName?: string;
     };
     const col = await getLeadsCollection();
-    const lead = await col.findOne({ id }, { projection: { _id: 0 } });
+    const lead = await col.findOne(
+      { id, workspaceId },
+      { projection: { _id: 0 } }
+    );
     if (!lead) {
       return NextResponse.json({ error: "Lead not found" }, { status: 404 });
     }
@@ -29,7 +37,7 @@ export async function POST(
     const nowIso = new Date().toISOString();
 
     const updated = await col.findOneAndUpdate(
-      { id },
+      { id, workspaceId },
       {
         $set: { aiMessage },
         $push: {

@@ -3,19 +3,29 @@
 import * as React from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  getWorkspaceBusinessProfile,
   getHealthStatus,
   getSmtpStatus,
   getWorkspacePreferences,
+  saveWorkspaceBusinessProfile,
   saveSmtpSettings,
   saveWorkspacePreferences,
   sendTestSmtpEmail,
 } from "@/lib/api";
-import { FEATURE_AUTOPILOT, FEATURE_REVIEW_BEFORE_SAVE } from "@/lib/config";
+import {
+  DEFAULT_BUSINESS_PROFILE,
+  FEATURE_AUTOPILOT,
+  FEATURE_REVIEW_BEFORE_SAVE,
+} from "@/lib/config";
 import { useLeadsStore } from "@/lib/store";
+import { LEAD_TYPE_LABELS } from "@/lib/utils";
+import type { LeadType } from "@/types/lead";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/components/providers";
+import { PageHeader } from "@/components/ui/page-header";
 
 export default function SettingsPage() {
   const queryClient = useQueryClient();
@@ -37,6 +47,70 @@ export default function SettingsPage() {
     queryKey: ["workspace-prefs", workspaceId],
     queryFn: () => getWorkspacePreferences(workspaceId),
     enabled: FEATURE_REVIEW_BEFORE_SAVE,
+  });
+
+  const businessProfileQuery = useQuery({
+    queryKey: ["business-profile", workspaceId],
+    queryFn: getWorkspaceBusinessProfile,
+  });
+  const { data: businessProfileData } = businessProfileQuery;
+
+  const [businessName, setBusinessName] = React.useState(
+    DEFAULT_BUSINESS_PROFILE.businessName
+  );
+  const [offer, setOffer] = React.useState(DEFAULT_BUSINESS_PROFILE.offer);
+  const [valueProposition, setValueProposition] = React.useState(
+    DEFAULT_BUSINESS_PROFILE.valueProposition
+  );
+  const [idealCustomer, setIdealCustomer] = React.useState(
+    DEFAULT_BUSINESS_PROFILE.idealCustomer
+  );
+  const [targetNiches, setTargetNiches] = React.useState(
+    DEFAULT_BUSINESS_PROFILE.niches.join(", ")
+  );
+  const [clientTypes, setClientTypes] = React.useState<LeadType[]>(
+    DEFAULT_BUSINESS_PROFILE.clientTypes
+  );
+  const [tone, setTone] = React.useState(DEFAULT_BUSINESS_PROFILE.tone);
+  const [profileInitialized, setProfileInitialized] = React.useState(false);
+
+  React.useEffect(() => {
+    const profile = businessProfileData?.profile;
+    if (!profile || profileInitialized) return;
+    setBusinessName(profile.businessName);
+    setOffer(profile.offer);
+    setValueProposition(profile.valueProposition);
+    setIdealCustomer(profile.idealCustomer);
+    setTargetNiches(profile.niches.join(", "));
+    setClientTypes(profile.clientTypes);
+    setTone(profile.tone);
+    setProfileInitialized(true);
+  }, [businessProfileData, profileInitialized]);
+
+  const businessProfileMutation = useMutation({
+    mutationFn: () =>
+      saveWorkspaceBusinessProfile({
+        businessName: businessName.trim(),
+        offer: offer.trim(),
+        valueProposition: valueProposition.trim(),
+        idealCustomer: idealCustomer.trim(),
+        niches: targetNiches
+          .split(",")
+          .map((niche) => niche.trim())
+          .filter(Boolean),
+        clientTypes,
+        tone: tone.trim(),
+      }),
+    onSuccess: ({ profile }) => {
+      queryClient.setQueryData(["business-profile", workspaceId], { profile });
+      notify("Business details saved");
+    },
+    onError: (err) => {
+      notify(
+        err instanceof Error ? err.message : "Failed to save business details",
+        "error"
+      );
+    },
   });
 
   const [browserNotify, setBrowserNotify] = React.useState(false);
@@ -112,7 +186,15 @@ export default function SettingsPage() {
   const [pass, setPass] = React.useState("");
   const [fromEmail, setFromEmail] = React.useState("");
   const [fromName, setFromName] = React.useState("NicheLeads");
+  const [dailyCap, setDailyCap] = React.useState("50");
+  const [delaySeconds, setDelaySeconds] = React.useState("5");
+  const [imapHost, setImapHost] = React.useState("");
+  const [imapPort, setImapPort] = React.useState("993");
+  const [imapUser, setImapUser] = React.useState("");
+  const [imapPass, setImapPass] = React.useState("");
   const [testEmail, setTestEmail] = React.useState("");
+  const [smtpTestError, setSmtpTestError] = React.useState<string | null>(null);
+  const [smtpTestSuccess, setSmtpTestSuccess] = React.useState<string | null>(null);
 
   React.useEffect(() => {
     if (smtpStatus?.configured) {
@@ -122,6 +204,11 @@ export default function SettingsPage() {
       setUser(smtpStatus.user || "");
       setFromEmail(smtpStatus.fromEmail || "");
       setFromName(smtpStatus.fromName || "NicheLeads");
+      if (smtpStatus.dailyCap) setDailyCap(String(smtpStatus.dailyCap));
+      if (smtpStatus.delaySeconds) setDelaySeconds(String(smtpStatus.delaySeconds));
+      if (smtpStatus.imapHost) setImapHost(smtpStatus.imapHost);
+      if (smtpStatus.imapPort) setImapPort(String(smtpStatus.imapPort));
+      if (smtpStatus.imapUser) setImapUser(smtpStatus.imapUser);
     }
   }, [smtpStatus]);
 
@@ -133,14 +220,23 @@ export default function SettingsPage() {
         port: Number(port) || 587,
         secure,
         user: user.trim(),
-        pass,
+        pass: pass || undefined,
         fromEmail: fromEmail.trim(),
         fromName: fromName.trim() || undefined,
+        dailyCap: Math.max(1, Number(dailyCap) || 50),
+        delaySeconds: Math.max(1, Number(delaySeconds) || 5),
+        imapHost: imapHost.trim() || undefined,
+        imapPort: Number(imapPort) || 993,
+        imapSecure: true,
+        imapUser: imapUser.trim() || undefined,
+        imapPass: imapPass || undefined,
       }),
     onSuccess: () => {
       setPass("");
+      setImapPass("");
+      setSmtpTestError(null);
       queryClient.invalidateQueries({ queryKey: ["smtp-status", workspaceId] });
-      notify("SMTP settings saved");
+      notify("SMTP settings saved & encrypted");
     },
     onError: (err) => {
       notify(
@@ -151,53 +247,199 @@ export default function SettingsPage() {
   });
 
   const testSmtpMutation = useMutation({
-    mutationFn: () => sendTestSmtpEmail(testEmail.trim(), workspaceId),
-    onSuccess: () => notify("Test digest email sent"),
+    mutationFn: () => {
+      setSmtpTestError(null);
+      setSmtpTestSuccess(null);
+      return sendTestSmtpEmail(testEmail.trim(), workspaceId);
+    },
+    onSuccess: () => {
+      setSmtpTestSuccess(`Test email sent successfully to ${testEmail.trim()}`);
+      notify("Test email sent");
+    },
     onError: (err) => {
-      notify(
-        err instanceof Error ? err.message : "Test email failed",
-        "error"
-      );
+      const msg = err instanceof Error ? err.message : "Test email failed";
+      setSmtpTestError(msg);
+      notify(msg, "error");
     },
   });
 
   return (
-    <div className="mx-auto max-w-2xl space-y-6">
-      <h1 className="text-lg font-semibold tracking-tight text-gray-900 dark:text-gray-100">
-        Settings
-      </h1>
+    <div className="mx-auto max-w-3xl space-y-5">
+      <PageHeader
+        title="Settings"
+        description="Your workspace identity, outreach defaults, and connected services."
+      />
 
-      <section className="rounded-lg border border-gray-200 bg-white p-4 flex items-center justify-between dark:border-neutral-800 dark:bg-neutral-900">
+      <section className="rounded-xl border border-border bg-card p-4 shadow-card flex items-center justify-between">
         <div>
-          <h2 className="text-sm font-semibold">Appearance</h2>
-          <p className="text-xs text-gray-500">
+          <h2 className="text-[13.5px] font-semibold tracking-[-0.01em]">Appearance</h2>
+          <p className="text-[12px] leading-5 text-muted-foreground">
             Light theme by default, neutral gray dark mode.
           </p>
         </div>
         <ThemeToggle />
       </section>
 
+      <section className="rounded-xl border border-border bg-card p-4 shadow-card space-y-4">
+        <div>
+          <h2 className="text-[13.5px] font-semibold tracking-[-0.01em]">Business details</h2>
+          <p className="mt-1 text-[12px] leading-5 text-muted-foreground">
+            Set your offer and ideal customers. Find leads uses your niches and client types as defaults, and campaign drafts use your pitch.
+          </p>
+          {businessProfileQuery.isError && (
+            <p role="alert" className="mt-2 text-xs text-red-600 dark:text-red-400">
+              Could not load saved business details. You can still enter and save them below.
+            </p>
+          )}
+        </div>
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            businessProfileMutation.mutate();
+          }}
+          className="space-y-3"
+        >
+          <div>
+            <label className="mb-1 block text-[11.5px] font-medium text-muted-foreground">
+              Business or sender name
+            </label>
+            <Input
+              value={businessName}
+              onChange={(event) => setBusinessName(event.target.value)}
+              placeholder="Used in message sign-offs"
+              maxLength={120}
+            />
+          </div>
+          <div>
+            <label className="mb-1 block text-[11.5px] font-medium text-muted-foreground">
+              What do you offer?
+            </label>
+            <Textarea
+              value={offer}
+              onChange={(event) => setOffer(event.target.value)}
+              placeholder="Describe the service or product you sell"
+              rows={2}
+              maxLength={500}
+              required
+            />
+          </div>
+          <div>
+            <label className="mb-1 block text-[11.5px] font-medium text-muted-foreground">
+              Why is it useful to your customers?
+            </label>
+            <Textarea
+              value={valueProposition}
+              onChange={(event) => setValueProposition(event.target.value)}
+              placeholder="Describe the specific outcome you help with. Avoid unsupported claims."
+              rows={2}
+              maxLength={800}
+            />
+          </div>
+          <div>
+            <label className="mb-1 block text-[11.5px] font-medium text-muted-foreground">
+              Ideal customers
+            </label>
+            <Textarea
+              value={idealCustomer}
+              onChange={(event) => setIdealCustomer(event.target.value)}
+              placeholder="Describe the businesses or people you want to reach"
+              rows={2}
+              maxLength={800}
+            />
+          </div>
+          <div>
+            <label className="mb-1 block text-[11.5px] font-medium text-muted-foreground">
+              Target niches, comma-separated
+            </label>
+            <Input
+              value={targetNiches}
+              onChange={(event) => setTargetNiches(event.target.value)}
+              placeholder="Fitness, SaaS, real estate"
+            />
+            <p className="mt-1 text-[11.5px] font-medium text-muted-foreground">
+              Up to eight niches. You can change them for each search.
+            </p>
+          </div>
+          <fieldset>
+            <legend className="mb-2 text-[11.5px] font-medium text-muted-foreground">
+              Client types to preselect in Find leads
+            </legend>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+              {(Object.keys(LEAD_TYPE_LABELS) as LeadType[]).map((type) => (
+                <label
+                  key={type}
+                  className="flex items-center gap-2 text-xs text-foreground"
+                >
+                  <input
+                    type="checkbox"
+                    checked={clientTypes.includes(type)}
+                    onChange={(event) =>
+                      setClientTypes((current) =>
+                        event.target.checked
+                          ? [...current, type]
+                          : current.filter((value) => value !== type)
+                      )
+                    }
+                    className="h-3.5 w-3.5 accent-brand"
+                  />
+                  {LEAD_TYPE_LABELS[type]}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          <div>
+            <label className="mb-1 block text-[11.5px] font-medium text-muted-foreground">
+              Outreach tone
+            </label>
+            <Input
+              value={tone}
+              onChange={(event) => setTone(event.target.value)}
+              placeholder="Direct and helpful"
+              maxLength={80}
+              required
+            />
+          </div>
+          <div className="flex justify-end border-t border-border pt-3">
+            <Button
+              type="submit"
+              size="sm"
+              disabled={
+                businessProfileMutation.isPending ||
+                clientTypes.length === 0 ||
+                !targetNiches.trim() ||
+                !offer.trim() ||
+                !tone.trim()
+              }
+            >
+              {businessProfileMutation.isPending
+                ? "Saving..."
+                : "Save business details"}
+            </Button>
+          </div>
+        </form>
+      </section>
+
       {FEATURE_REVIEW_BEFORE_SAVE && (
-        <section className="rounded-lg border border-gray-200 bg-white p-4 space-y-3 dark:border-neutral-800 dark:bg-neutral-900">
-          <h2 className="text-sm font-semibold">Notifications & Review</h2>
-          <label className="flex items-center justify-between gap-3 text-xs text-gray-700 dark:text-gray-300 cursor-pointer">
+        <section className="rounded-xl border border-border bg-card p-4 shadow-card space-y-3">
+          <h2 className="text-[13.5px] font-semibold tracking-[-0.01em]">Notifications & Review</h2>
+          <label className="flex items-center justify-between gap-3 text-xs text-foreground cursor-pointer">
             <span>Notify me when a search finishes</span>
             <input
               type="checkbox"
               checked={browserNotify}
               onChange={(e) => handleToggleBrowserNotify(e.target.checked)}
-              className="h-4 w-4 accent-indigo-600"
+              className="h-4 w-4 accent-brand"
             />
           </label>
           {FEATURE_AUTOPILOT && (
-            <label className="flex items-center justify-between gap-3 border-t border-gray-100 pt-3 text-xs text-gray-700 dark:border-neutral-800 dark:text-gray-300 cursor-pointer">
+            <label className="flex items-center justify-between gap-3 border-t border-border pt-3 text-xs text-foreground cursor-pointer">
               <span>Review autopilot leads before saving</span>
               <input
                 type="checkbox"
                 checked={Boolean(prefs?.reviewAutopilotLeads)}
                 disabled={prefsMutation.isPending}
                 onChange={(e) => prefsMutation.mutate(e.target.checked)}
-                className="h-4 w-4 accent-indigo-600"
+                className="h-4 w-4 accent-brand"
               />
             </label>
           )}
@@ -205,16 +447,16 @@ export default function SettingsPage() {
       )}
 
       {FEATURE_AUTOPILOT && (
-        <section className="rounded-lg border border-gray-200 bg-white p-4 space-y-4 dark:border-neutral-800 dark:bg-neutral-900">
+        <section className="rounded-xl border border-border bg-card p-4 shadow-card space-y-4">
           <div className="flex items-center justify-between gap-2">
             <div>
-              <h2 className="text-sm font-semibold">SMTP Email Digest</h2>
-              <p className="text-xs text-gray-500 dark:text-gray-400">
+              <h2 className="text-[13.5px] font-semibold tracking-[-0.01em]">SMTP Email Digest</h2>
+              <p className="text-[12px] leading-5 text-muted-foreground">
                 Used for Autopilot morning digests. Credentials are stored
                 server-side and never exposed to the browser.
               </p>
             </div>
-            <span className="text-xs font-medium text-gray-600 dark:text-gray-300">
+            <span className="text-xs font-medium text-muted-foreground">
               {smtpStatus?.configured ? "Configured" : "Not configured"}
             </span>
           </div>
@@ -227,7 +469,7 @@ export default function SettingsPage() {
             className="grid grid-cols-1 gap-3 sm:grid-cols-2"
           >
             <div>
-              <label className="block text-[11px] text-gray-500 mb-1">
+              <label className="block text-[11.5px] font-medium text-muted-foreground mb-1">
                 SMTP Host
               </label>
               <Input
@@ -239,7 +481,7 @@ export default function SettingsPage() {
             </div>
             <div className="flex gap-2">
               <div className="flex-1">
-                <label className="block text-[11px] text-gray-500 mb-1">
+                <label className="block text-[11.5px] font-medium text-muted-foreground mb-1">
                   Port
                 </label>
                 <Input
@@ -250,18 +492,18 @@ export default function SettingsPage() {
                   required
                 />
               </div>
-              <label className="flex items-center gap-1.5 pt-5 text-xs text-gray-600 dark:text-gray-300 cursor-pointer">
+              <label className="flex items-center gap-1.5 pt-5 text-[12px] leading-5 text-muted-foreground cursor-pointer">
                 <input
                   type="checkbox"
                   checked={secure}
                   onChange={(e) => setSecure(e.target.checked)}
-                  className="h-3.5 w-3.5 accent-indigo-600"
+                  className="h-3.5 w-3.5 accent-brand"
                 />
                 SSL/TLS
               </label>
             </div>
             <div>
-              <label className="block text-[11px] text-gray-500 mb-1">
+              <label className="block text-[11.5px] font-medium text-muted-foreground mb-1">
                 SMTP Username
               </label>
               <Input
@@ -272,7 +514,7 @@ export default function SettingsPage() {
               />
             </div>
             <div>
-              <label className="block text-[11px] text-gray-500 mb-1">
+              <label className="block text-[11.5px] font-medium text-muted-foreground mb-1">
                 SMTP Password / App Password
               </label>
               <Input
@@ -280,13 +522,13 @@ export default function SettingsPage() {
                 value={pass}
                 onChange={(e) => setPass(e.target.value)}
                 placeholder={
-                  smtpStatus?.configured ? "•••••••• (enter to update)" : "App password"
+                  smtpStatus?.configured ? "•••••••• (leave blank to keep)" : "App password"
                 }
-                required
+                required={!smtpStatus?.configured}
               />
             </div>
             <div>
-              <label className="block text-[11px] text-gray-500 mb-1">
+              <label className="block text-[11.5px] font-medium text-muted-foreground mb-1">
                 From Email
               </label>
               <Input
@@ -298,7 +540,7 @@ export default function SettingsPage() {
               />
             </div>
             <div>
-              <label className="block text-[11px] text-gray-500 mb-1">
+              <label className="block text-[11.5px] font-medium text-muted-foreground mb-1">
                 From Name (optional)
               </label>
               <Input
@@ -307,6 +549,83 @@ export default function SettingsPage() {
                 placeholder="NicheLeads"
               />
             </div>
+            <div>
+              <label className="block text-[11.5px] font-medium text-muted-foreground mb-1">
+                Daily Send Cap (emails/day)
+              </label>
+              <Input
+                type="number"
+                min={1}
+                max={1000}
+                value={dailyCap}
+                onChange={(e) => setDailyCap(e.target.value)}
+              />
+            </div>
+            <div>
+              <label className="block text-[11.5px] font-medium text-muted-foreground mb-1">
+                Delay Between Sends (seconds)
+              </label>
+              <Input
+                type="number"
+                min={1}
+                max={300}
+                value={delaySeconds}
+                onChange={(e) => setDelaySeconds(e.target.value)}
+              />
+            </div>
+
+            <div className="sm:col-span-2 border-t border-border pt-3">
+              <p className="text-xs font-medium text-foreground mb-2">
+                IMAP Reply Detection (optional)
+              </p>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="block text-[11.5px] font-medium text-muted-foreground mb-1">
+                    IMAP Host
+                  </label>
+                  <Input
+                    value={imapHost}
+                    onChange={(e) => setImapHost(e.target.value)}
+                    placeholder="imap.gmail.com"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11.5px] font-medium text-muted-foreground mb-1">
+                    IMAP Port
+                  </label>
+                  <Input
+                    type="number"
+                    value={imapPort}
+                    onChange={(e) => setImapPort(e.target.value)}
+                    placeholder="993"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11.5px] font-medium text-muted-foreground mb-1">
+                    IMAP Username (defaults to SMTP user)
+                  </label>
+                  <Input
+                    value={imapUser}
+                    onChange={(e) => setImapUser(e.target.value)}
+                    placeholder="you@gmail.com"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11.5px] font-medium text-muted-foreground mb-1">
+                    IMAP Password (defaults to SMTP pass)
+                  </label>
+                  <Input
+                    type="password"
+                    value={imapPass}
+                    onChange={(e) => setImapPass(e.target.value)}
+                    placeholder={
+                      smtpStatus?.imapConfigured ? "•••••••• (leave blank to keep)" : "App password"
+                    }
+                  />
+                </div>
+              </div>
+            </div>
+
             <div className="sm:col-span-2 flex justify-end">
               <Button
                 type="submit"
@@ -323,13 +642,13 @@ export default function SettingsPage() {
               e.preventDefault();
               if (testEmail.trim()) testSmtpMutation.mutate();
             }}
-            className="flex flex-wrap items-center gap-2 border-t border-gray-100 pt-3 dark:border-neutral-800"
+            className="flex flex-wrap items-center gap-2 border-t border-border pt-3"
           >
             <Input
               type="email"
               value={testEmail}
               onChange={(e) => setTestEmail(e.target.value)}
-              placeholder="Send test digest to..."
+              placeholder="Send test email to..."
               className="flex-1 min-w-[200px]"
               required
             />
@@ -342,15 +661,32 @@ export default function SettingsPage() {
               {testSmtpMutation.isPending ? "Sending..." : "Send test email"}
             </Button>
           </form>
+
+          {smtpTestError && (
+            <div
+              role="alert"
+              className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 dark:bg-red-950/30 dark:text-red-300"
+            >
+              <strong>SMTP Error:</strong> {smtpTestError}
+            </div>
+          )}
+          {smtpTestSuccess && (
+            <div
+              role="status"
+              className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800 dark:bg-emerald-950/30 dark:text-emerald-300"
+            >
+              {smtpTestSuccess}
+            </div>
+          )}
         </section>
       )}
 
-      <section className="rounded-lg border border-gray-200 bg-white p-4 space-y-2 dark:border-neutral-800 dark:bg-neutral-900">
-        <h2 className="text-sm font-semibold">Connected services</h2>
+      <section className="rounded-xl border border-border bg-card p-4 shadow-card space-y-2">
+        <h2 className="text-[13.5px] font-semibold tracking-[-0.01em]">Connected services</h2>
         {!health ? (
-          <p className="text-xs text-gray-500">Checking...</p>
+          <p className="text-[12px] leading-5 text-muted-foreground">Checking...</p>
         ) : (
-          <ul className="divide-y divide-gray-100 text-xs dark:divide-neutral-800">
+          <ul className="divide-y divide-border text-xs">
             <li className="flex justify-between py-1.5">
               <span>MongoDB</span>
               <span className="font-medium">
@@ -360,7 +696,7 @@ export default function SettingsPage() {
             {Object.entries(health.connectors).map(([k, ok]) => (
               <li key={k} className="flex justify-between py-1.5">
                 <span>{k}</span>
-                <span className="text-gray-600 dark:text-gray-400">
+                <span className="text-muted-foreground">
                   {ok ? "Enabled" : "Disabled"}
                 </span>
               </li>

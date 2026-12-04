@@ -73,6 +73,17 @@ export interface LeadMessages {
   tone?: string;
 }
 
+export type CompanySizeTier = "solo" | "small" | "medium" | "large";
+
+export interface EmailVerificationResult {
+  syntaxValid: boolean;
+  mxValid: boolean | null;
+  isRoleAddress: boolean;
+  isDisposable: boolean;
+  status: "verified" | "risky" | "invalid" | "unverified";
+  checkedAt: string;
+}
+
 export type Lead = {
   id: string;
   name: string;
@@ -83,10 +94,15 @@ export type Lead = {
   countryVerified?: boolean;
   score: number;
   whyThisLead: string;
+  matchReasons?: string[];
   instagram?: string;
   whatsapp?: string;
   email?: string;
+  emailVerification?: EmailVerificationResult;
   website?: string;
+  domain?: string;
+  normalizedName?: string;
+  companySize?: CompanySizeTier;
   postsPerWeek?: number;
   followers?: number;
   aiMessage: string;
@@ -120,6 +136,11 @@ export type Lead = {
 export type LeadFilters = {
   workspaceId?: string;
   search?: string;
+  niche?: string;
+  location?: string;
+  keywords?: string;
+  companySize?: CompanySizeTier | "all";
+  emailStatus?: "all" | "verified" | "risky" | "invalid";
   type?: LeadType | "all";
   platform?: LeadPlatform | "all";
   country?: string;
@@ -154,6 +175,9 @@ export type SavedView = {
 export type SearchLeadsParams = {
   /** Comma-separated niches are supported, e.g. "fashion, food, real estate" */
   niche: string;
+  keywords?: string;
+  companySize?: CompanySizeTier | "all";
+  minScore?: number;
   clientTypes: LeadType[];
   platforms?: LeadPlatform[];
   /** Legacy single-country field. Prefer `countries`. */
@@ -275,6 +299,112 @@ export interface WorkspaceSmtpSettings {
   pass: string;
   fromEmail: string;
   fromName?: string;
+  dailyCap?: number;
+  delaySeconds?: number;
+  maxRetries?: number;
+  imapHost?: string;
+  imapPort?: number;
+  imapSecure?: boolean;
+  imapUser?: string;
+  imapPass?: string;
   reviewAutopilotLeads?: boolean;
+  businessProfile?: WorkspaceBusinessProfile;
   updatedAt: string;
+}
+
+export interface WorkspaceBusinessProfile {
+  businessName: string;
+  offer: string;
+  valueProposition: string;
+  idealCustomer: string;
+  niches: string[];
+  clientTypes: LeadType[];
+  tone: string;
+}
+
+export interface UserAccount {
+  id: string;
+  email: string;
+  name: string;
+  company?: string;
+  passwordHash: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PasswordResetToken {
+  id: string;
+  userId: string;
+  email: string;
+  tokenHash: string;
+  expiresAt: Date;
+  usedAt?: string;
+  createdAt: string;
+}
+
+export interface CampaignFollowUpStep {
+  step: number;
+  delayDays: number;
+  subject: string;
+  body: string;
+}
+
+export type CampaignStatus = "draft" | "running" | "paused" | "completed";
+export type CampaignEmailStatus =
+  | "queued"
+  | "sending"
+  | "sent"
+  | "failed"
+  | "bounced"
+  | "replied"
+  | "cancelled";
+
+export interface Campaign {
+  id: string;
+  workspaceId: string;
+  name: string;
+  status: CampaignStatus;
+  subject: string;
+  body: string;
+  useAiPitch: boolean;
+  followUps: CampaignFollowUpStep[];
+  delaySeconds: number;
+  dailyCap: number;
+  totalRecipients: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CampaignEmail {
+  id: string;
+  campaignId: string;
+  workspaceId: string;
+  leadId: string;
+  leadName: string;
+  toEmail: string;
+  step: number;
+  subject: string;
+  body: string;
+  status: CampaignEmailStatus;
+  scheduledFor: string;
+  sentAt?: string;
+  openedAt?: string;
+  openCount?: number;
+  repliedAt?: string;
+  bouncedAt?: string;
+  messageId?: string;
+  attempts: number;
+  maxAttempts: number;
+  lastError?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface SuppressionEntry {
+  id: string;
+  workspaceId: string;
+  email: string;
+  reason: "unsubscribed" | "bounced" | "manual";
+  sourceCampaignId?: string;
+  createdAt: string;
 }

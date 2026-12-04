@@ -106,32 +106,32 @@ export function AddLeadModal({
       closedby="any"
       onClose={onClose}
       aria-labelledby="add-lead-title"
-      className="m-auto w-full max-w-lg rounded-lg border border-gray-200 bg-white p-0 text-gray-900 dark:border-neutral-800 dark:bg-neutral-900 dark:text-gray-100"
+      className="m-auto w-[calc(100%-2rem)] max-w-lg rounded-xl border border-border bg-card p-0 text-foreground shadow-popover"
     >
-      <div className="flex items-center justify-between border-b border-gray-200 px-4 py-3 dark:border-neutral-800">
-        <h2 id="add-lead-title" className="text-sm font-semibold">
+      <div className="flex items-center justify-between border-b border-border px-4 py-3.5">
+        <h2 id="add-lead-title" className="text-[15px] font-semibold tracking-[-0.01em]">
           Add lead
         </h2>
         <button
           type="button"
           onClick={onClose}
           aria-label="Close modal"
-          className="rounded-md p-1 text-gray-500 hover:bg-gray-100 dark:hover:bg-neutral-800"
+          className="rounded-md p-1 text-muted-foreground hover:bg-muted"
         >
           <X className="h-4 w-4" />
         </button>
       </div>
 
-      <form onSubmit={handleSubmit} className="p-4 space-y-4">
-        <div className="flex gap-1 rounded-lg border border-gray-200 bg-gray-50 p-0.5 dark:border-neutral-800 dark:bg-neutral-950">
+      <form onSubmit={handleSubmit} className="max-h-[calc(90dvh-7rem)] space-y-4 overflow-y-auto p-4 scrollbar-thin">
+        <div className="inline-flex w-full rounded-lg border border-border bg-muted/50 p-0.5">
           <button
             type="button"
             onClick={() => setMode("manual")}
             className={cn(
-              "flex-1 rounded-md py-1.5 text-xs font-medium cursor-pointer",
+              "flex-1 rounded-md py-1.5 text-[12px] font-medium transition-colors cursor-pointer",
               mode === "manual"
-                ? "bg-white text-gray-900 border border-gray-200 dark:bg-neutral-800 dark:text-gray-100 dark:border-neutral-700"
-                : "text-gray-500"
+                ? "bg-card text-foreground shadow-card ring-1 ring-border"
+                : "text-muted-foreground hover:text-foreground"
             )}
           >
             Manual entry
@@ -140,10 +140,10 @@ export function AddLeadModal({
             type="button"
             onClick={() => setMode("paste")}
             className={cn(
-              "flex-1 rounded-md py-1.5 text-xs font-medium cursor-pointer",
+              "flex-1 rounded-md py-1.5 text-[12px] font-medium transition-colors cursor-pointer",
               mode === "paste"
-                ? "bg-white text-gray-900 border border-gray-200 dark:bg-neutral-800 dark:text-gray-100 dark:border-neutral-700"
-                : "text-gray-500"
+                ? "bg-card text-foreground shadow-card ring-1 ring-border"
+                : "text-muted-foreground hover:text-foreground"
             )}
           >
             Add from pasted text
@@ -153,7 +153,7 @@ export function AddLeadModal({
         {mode === "paste" ? (
           <div className="space-y-3">
             <div>
-              <label className="block text-xs text-gray-600 mb-1">
+              <label className="mb-1 block text-[11.5px] font-medium text-muted-foreground">
                 Name (optional)
               </label>
               <Input
@@ -163,7 +163,7 @@ export function AddLeadModal({
               />
             </div>
             <div>
-              <label className="block text-xs text-gray-600 mb-1">
+              <label className="mb-1 block text-[11.5px] font-medium text-muted-foreground">
                 Source URL (optional)
               </label>
               <Input
@@ -173,7 +173,7 @@ export function AddLeadModal({
               />
             </div>
             <div>
-              <label className="block text-xs text-gray-600 mb-1">
+              <label className="mb-1 block text-[11.5px] font-medium text-muted-foreground">
                 Pasted post, bio, or job listing
               </label>
               <Textarea
@@ -187,7 +187,7 @@ export function AddLeadModal({
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs text-gray-600 mb-1">Name *</label>
+              <label className="mb-1 block text-[11.5px] font-medium text-muted-foreground">Name *</label>
               <Input
                 value={name}
                 onChange={(e) => setName(e.target.value)}
@@ -195,7 +195,7 @@ export function AddLeadModal({
               />
             </div>
             <div>
-              <label className="block text-xs text-gray-600 mb-1">Type</label>
+              <label className="mb-1 block text-[11.5px] font-medium text-muted-foreground">Type</label>
               <Select
                 value={type}
                 onChange={(e) => setType(e.target.value as LeadType)}
@@ -208,7 +208,7 @@ export function AddLeadModal({
               </Select>
             </div>
             <div>
-              <label className="block text-xs text-gray-600 mb-1">Country</label>
+              <label className="mb-1 block text-[11.5px] font-medium text-muted-foreground">Country</label>
               <Input
                 value={country}
                 onChange={(e) => setCountry(e.target.value)}
@@ -216,7 +216,7 @@ export function AddLeadModal({
               />
             </div>
             <div>
-              <label className="block text-xs text-gray-600 mb-1">City</label>
+              <label className="mb-1 block text-[11.5px] font-medium text-muted-foreground">City</label>
               <Input
                 value={city}
                 onChange={(e) => setCity(e.target.value)}
@@ -224,7 +224,7 @@ export function AddLeadModal({
               />
             </div>
             <div>
-              <label className="block text-xs text-gray-600 mb-1">Email</label>
+              <label className="mb-1 block text-[11.5px] font-medium text-muted-foreground">Email</label>
               <Input
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
@@ -232,7 +232,7 @@ export function AddLeadModal({
               />
             </div>
             <div>
-              <label className="block text-xs text-gray-600 mb-1">WhatsApp</label>
+              <label className="mb-1 block text-[11.5px] font-medium text-muted-foreground">WhatsApp</label>
               <Input
                 value={whatsapp}
                 onChange={(e) => setWhatsapp(e.target.value)}
@@ -240,7 +240,7 @@ export function AddLeadModal({
               />
             </div>
             <div>
-              <label className="block text-xs text-gray-600 mb-1">Instagram</label>
+              <label className="mb-1 block text-[11.5px] font-medium text-muted-foreground">Instagram</label>
               <Input
                 value={instagram}
                 onChange={(e) => setInstagram(e.target.value)}
@@ -248,7 +248,7 @@ export function AddLeadModal({
               />
             </div>
             <div>
-              <label className="block text-xs text-gray-600 mb-1">Source URL</label>
+              <label className="mb-1 block text-[11.5px] font-medium text-muted-foreground">Source URL</label>
               <Input
                 value={sourceUrl}
                 onChange={(e) => setSourceUrl(e.target.value)}
@@ -258,7 +258,7 @@ export function AddLeadModal({
           </div>
         )}
 
-        <div className="flex justify-end gap-2 pt-2 border-t border-gray-200 dark:border-neutral-800">
+        <div className="flex justify-end gap-2 pt-2 border-t border-border">
           <Button variant="outline" size="sm" onClick={onClose}>
             Cancel
           </Button>

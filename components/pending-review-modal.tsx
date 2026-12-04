@@ -71,18 +71,18 @@ export function PendingReviewModal() {
       role="dialog"
       aria-modal="true"
       aria-label="Review leads before saving"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-gray-900/40 sm:p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 backdrop-blur-[2px] sm:p-4"
     >
       <div
         ref={modalRef}
-        className="flex h-[100dvh] w-full flex-col overflow-hidden bg-white sm:h-auto sm:max-h-[90vh] sm:max-w-[720px] sm:rounded-[8px] sm:border sm:border-gray-200 dark:bg-neutral-900 dark:sm:border-neutral-800"
+        className="flex h-[100dvh] w-full flex-col overflow-hidden bg-card shadow-popover sm:h-auto sm:max-h-[90vh] sm:max-w-[720px] sm:rounded-xl sm:border sm:border-border"
       >
-        <div className="flex items-start justify-between gap-3 border-b border-gray-200 px-4 py-3.5 dark:border-neutral-800">
+        <div className="flex items-start justify-between gap-3 border-b border-border px-4 py-3.5">
           <div className="min-w-0">
-            <h2 className="text-base font-semibold text-gray-900 dark:text-gray-100">
+            <h2 className="text-base font-semibold text-foreground">
               {stats.total} leads found
             </h2>
-            <p className="text-xs text-gray-500 dark:text-gray-400">
+            <p className="text-xs text-muted-foreground">
               {stats.newCount} new, {stats.duplicateCount} already in your CRM
               {perSourceLine ? ` · ${perSourceLine}` : ""}
             </p>
@@ -91,19 +91,19 @@ export function PendingReviewModal() {
             type="button"
             onClick={closeReviewModal}
             aria-label="Review later"
-            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-gray-500 hover:bg-gray-100 hover:text-gray-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 dark:text-gray-400 dark:hover:bg-neutral-800 cursor-pointer"
+            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
         {newSearchBannerRunId && (
-          <div className="flex items-center justify-between gap-2 border-b border-indigo-200 bg-indigo-50/70 px-4 py-2 text-xs text-indigo-900 dark:border-indigo-900/50 dark:bg-indigo-950/30 dark:text-indigo-200">
+          <div className="flex items-center justify-between gap-2 border-b border-brand/30 bg-brand-soft px-4 py-2 text-[12px] text-foreground">
             <span>New results from another search</span>
             <button
               type="button"
               onClick={switchReviewToNewSearch}
-              className="font-semibold text-indigo-600 hover:underline dark:text-indigo-400 cursor-pointer"
+              className="font-semibold text-brand hover:underline cursor-pointer"
             >
               Load new results
             </button>

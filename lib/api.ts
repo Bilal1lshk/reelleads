@@ -80,6 +80,13 @@ function buildLeadsQueryString(filters?: LeadFilters): string {
   const sp = new URLSearchParams();
   if (filters?.workspaceId) sp.set("workspaceId", filters.workspaceId);
   if (filters?.search) sp.set("search", filters.search);
+  if (filters?.niche) sp.set("niche", filters.niche);
+  if (filters?.location) sp.set("location", filters.location);
+  if (filters?.keywords) sp.set("keywords", filters.keywords);
+  if (filters?.companySize && filters.companySize !== "all")
+    sp.set("companySize", filters.companySize);
+  if (filters?.emailStatus && filters.emailStatus !== "all")
+    sp.set("emailStatus", filters.emailStatus);
   if (filters?.type && filters.type !== "all") sp.set("type", filters.type);
   if (filters?.platform && filters.platform !== "all")
     sp.set("platform", filters.platform);
@@ -472,6 +479,14 @@ export interface SmtpStatusResponse {
   user?: string;
   fromEmail?: string;
   fromName?: string;
+  dailyCap?: number;
+  delaySeconds?: number;
+  maxRetries?: number;
+  imapHost?: string;
+  imapPort?: number;
+  imapSecure?: boolean;
+  imapUser?: string;
+  imapConfigured?: boolean;
   source: "database" | "env" | "none";
 }
 
@@ -492,9 +507,17 @@ export async function saveSmtpSettings(payload: {
   port: number;
   secure: boolean;
   user: string;
-  pass: string;
+  pass?: string;
   fromEmail: string;
   fromName?: string;
+  dailyCap?: number;
+  delaySeconds?: number;
+  maxRetries?: number;
+  imapHost?: string;
+  imapPort?: number;
+  imapSecure?: boolean;
+  imapUser?: string;
+  imapPass?: string;
 }): Promise<SmtpStatusResponse> {
   const res = await fetch("/api/settings/smtp", {
     method: "POST",
@@ -697,6 +720,34 @@ export async function saveWorkspacePreferences(payload: {
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
     throw new Error(err.error || "Failed to save preferences");
+  }
+  return res.json();
+}
+
+export async function getWorkspaceBusinessProfile(): Promise<{
+  profile: import("@/types/lead").WorkspaceBusinessProfile;
+}> {
+  const res = await fetch("/api/settings/business-profile", {
+    cache: "no-store",
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error || "Failed to load business details");
+  }
+  return res.json();
+}
+
+export async function saveWorkspaceBusinessProfile(
+  profile: import("@/types/lead").WorkspaceBusinessProfile
+): Promise<{ profile: import("@/types/lead").WorkspaceBusinessProfile }> {
+  const res = await fetch("/api/settings/business-profile", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(profile),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error || "Failed to save business details");
   }
   return res.json();
 }

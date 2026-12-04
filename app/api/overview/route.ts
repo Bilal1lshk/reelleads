@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requireAuth } from "@/lib/auth";
 import type { OverviewData, OverviewActivityItem } from "@/lib/api";
 import { FEATURE_AUTOPILOT } from "@/lib/config";
 import {
@@ -101,8 +102,9 @@ function emptyOverview(): OverviewData {
 }
 
 export async function GET(req: NextRequest) {
-  const workspaceId =
-    req.nextUrl.searchParams.get("workspaceId")?.trim() || "default";
+  const auth = await requireAuth();
+  if (!auth.ok) return auth.response;
+  const workspaceId = auth.user.userId;
   const fresh = req.nextUrl.searchParams.get("fresh") === "1";
 
   if (!isMongoConfigured()) {
@@ -129,10 +131,7 @@ export async function GET(req: NextRequest) {
       getSearchRunsCollection(),
     ]);
 
-    const baseFilter: Record<string, unknown> =
-      workspaceId && workspaceId !== "all" && workspaceId !== "default"
-        ? { workspaceId }
-        : {};
+    const baseFilter: Record<string, unknown> = { workspaceId };
 
     const [allLeads, recentRuns] = await Promise.all([
       leadsCol
@@ -162,7 +161,10 @@ export async function GET(req: NextRequest) {
         })
         .toArray(),
       runsCol
-        .find({}, { projection: { _id: 0, id: 1, niche: 1, insertedCount: 1, createdAt: 1 } })
+        .find(
+          { workspaceId },
+          { projection: { _id: 0, id: 1, niche: 1, insertedCount: 1, createdAt: 1 } }
+        )
         .sort({ createdAt: -1 })
         .limit(8)
         .toArray(),

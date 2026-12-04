@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requireAuth } from "@/lib/auth";
 import { FEATURE_REVIEW_BEFORE_SAVE } from "@/lib/config";
 import {
   getPendingLeadsCollection,
@@ -7,6 +8,10 @@ import {
 } from "@/lib/mongodb";
 
 export async function GET(req: NextRequest) {
+  const auth = await requireAuth();
+  if (!auth.ok) return auth.response;
+  const workspaceId = auth.user.userId;
+
   if (!FEATURE_REVIEW_BEFORE_SAVE || !isMongoConfigured()) {
     return NextResponse.json({
       pendingLeads: [],
@@ -17,8 +22,6 @@ export async function GET(req: NextRequest) {
     });
   }
 
-  const workspaceId =
-    req.nextUrl.searchParams.get("workspaceId")?.trim() || "default";
   const searchRunId = req.nextUrl.searchParams.get("searchRunId")?.trim() || "";
 
   try {

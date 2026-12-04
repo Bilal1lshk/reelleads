@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
+import { requireAuth } from "@/lib/auth";
 import { computeNextRunAt } from "@/lib/autopilot/run";
 import { FEATURE_AUTOPILOT } from "@/lib/config";
 import { getSavedSearchesCollection, isMongoConfigured } from "@/lib/mongodb";
@@ -24,6 +25,10 @@ export async function PATCH(
   req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
+  const auth = await requireAuth();
+  if (!auth.ok) return auth.response;
+  const workspaceId = auth.user.userId;
+
   if (!FEATURE_AUTOPILOT) {
     return NextResponse.json(
       { error: "Autopilot feature is disabled" },
@@ -49,7 +54,10 @@ export async function PATCH(
     }
 
     const col = await getSavedSearchesCollection();
-    const existing = await col.findOne({ id }, { projection: { _id: 0 } });
+    const existing = await col.findOne(
+      { id, workspaceId },
+      { projection: { _id: 0 } }
+    );
     if (!existing) {
       return NextResponse.json(
         { error: "Saved search not found" },
@@ -97,7 +105,7 @@ export async function PATCH(
     }
 
     const updated = await col.findOneAndUpdate(
-      { id },
+      { id, workspaceId },
       { $set: updateFields },
       { returnDocument: "after", projection: { _id: 0 } }
     );
@@ -115,6 +123,10 @@ export async function DELETE(
   _req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
+  const auth = await requireAuth();
+  if (!auth.ok) return auth.response;
+  const workspaceId = auth.user.userId;
+
   if (!FEATURE_AUTOPILOT) {
     return NextResponse.json(
       { error: "Autopilot feature is disabled" },
@@ -131,7 +143,7 @@ export async function DELETE(
   const { id } = await context.params;
   try {
     const col = await getSavedSearchesCollection();
-    const res = await col.deleteOne({ id });
+    const res = await col.deleteOne({ id, workspaceId });
     if (res.deletedCount === 0) {
       return NextResponse.json(
         { error: "Saved search not found" },

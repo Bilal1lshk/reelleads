@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
+import { requireAuth } from "@/lib/auth";
 import { FEATURE_REVIEW_BEFORE_SAVE } from "@/lib/config";
 import {
   getPendingLeadsCollection,
@@ -14,6 +15,10 @@ const discardPendingSchema = z.object({
 });
 
 export async function POST(req: NextRequest) {
+  const auth = await requireAuth();
+  if (!auth.ok) return auth.response;
+  const workspaceId = auth.user.userId;
+
   if (!FEATURE_REVIEW_BEFORE_SAVE) {
     return NextResponse.json(
       { error: "Review before save is disabled" },
@@ -37,7 +42,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const { ids, searchRunId, workspaceId } = parsed.data;
+    const { ids, searchRunId } = parsed.data;
     const [pendingCol, runsCol] = await Promise.all([
       getPendingLeadsCollection(),
       getSearchRunsCollection(),

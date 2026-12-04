@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
+import { requireAuth } from "@/lib/auth";
 import { computeNextRunAt } from "@/lib/autopilot/run";
 import { FEATURE_AUTOPILOT } from "@/lib/config";
 import {
@@ -42,16 +43,17 @@ const createSavedSearchSchema = z.object({
     .or(z.literal("")),
 });
 
-export async function GET(req: NextRequest) {
+export async function GET(_req: NextRequest) {
+  const auth = await requireAuth();
+  if (!auth.ok) return auth.response;
+  const workspaceId = auth.user.userId;
+
   if (!FEATURE_AUTOPILOT) {
     return NextResponse.json({ savedSearches: [], runs: [] });
   }
   if (!isMongoConfigured()) {
     return NextResponse.json({ savedSearches: [], runs: [] });
   }
-
-  const workspaceId =
-    req.nextUrl.searchParams.get("workspaceId")?.trim() || "default";
 
   try {
     const [savedCol, runsCol] = await Promise.all([
@@ -84,6 +86,10 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  const auth = await requireAuth();
+  if (!auth.ok) return auth.response;
+  const workspaceId = auth.user.userId;
+
   if (!FEATURE_AUTOPILOT) {
     return NextResponse.json(
       { error: "Autopilot feature is disabled" },
@@ -113,7 +119,7 @@ export async function POST(req: NextRequest) {
 
     if (active) {
       const activeCount = await col.countDocuments({
-        workspaceId: input.workspaceId,
+        workspaceId,
         active: true,
         schedule: { $ne: "off" },
       });
@@ -131,7 +137,7 @@ export async function POST(req: NextRequest) {
     const nowIso = new Date().toISOString();
     const doc: SavedSearch = {
       id: `ss-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-      workspaceId: input.workspaceId,
+      workspaceId,
       name: input.name,
       params: input.params,
       schedule: input.schedule,

@@ -308,10 +308,10 @@ export function LeadDetailDrawer() {
       aria-labelledby="lead-drawer-title"
       closedby="any"
       onClose={closeDrawer}
-      className="fixed inset-y-0 right-0 left-auto m-0 h-dvh max-h-dvh w-full max-w-[480px] border-l border-gray-200 bg-white p-0 text-gray-900 shadow-lg dark:border-neutral-800 dark:bg-neutral-900 dark:text-gray-100 open:flex open:flex-col"
+      className="fixed inset-y-0 right-0 left-auto m-0 h-dvh max-h-dvh w-full max-w-[480px] border-l border-border bg-card p-0 text-foreground shadow-lg open:flex open:flex-col"
     >
       {/* Header */}
-      <div className="sticky top-0 z-10 flex items-start justify-between gap-3 border-b border-gray-200 bg-white px-5 py-4 dark:border-neutral-800 dark:bg-neutral-900">
+      <div className="sticky top-0 z-10 flex items-start justify-between gap-3 border-b border-border bg-card px-5 py-4">
         <div className="min-w-0 flex-1 space-y-2">
           <div className="flex items-center gap-2">
             <input
@@ -322,13 +322,13 @@ export function LeadDetailDrawer() {
               onBlur={() => {
                 if (draft.name?.trim()) saveField("name", draft.name.trim());
               }}
-              className="w-full truncate rounded-md border border-transparent bg-transparent px-1 -mx-1 text-base font-semibold text-gray-900 hover:border-gray-200 focus:border-indigo-600 focus:bg-white focus:outline-none dark:text-gray-100 dark:hover:border-neutral-700 dark:focus:bg-neutral-950"
+              className="w-full truncate rounded-md border border-transparent bg-transparent px-1 -mx-1 text-base font-semibold text-foreground hover:border-border focus:border-primary focus:bg-card focus:outline-none"
             />
             {lead && <ScoreBadge score={lead.score} />}
           </div>
 
           {lead && (
-            <div className="flex flex-wrap items-center gap-2 text-xs text-gray-500 dark:text-gray-400">
+            <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
               <Select
                 aria-label="Lead status"
                 value={(draft.status as LeadStatus) || lead.status}
@@ -371,7 +371,7 @@ export function LeadDetailDrawer() {
             <Skeleton className="h-32 w-full" />
           </div>
         ) : isError || !lead ? (
-          <div className="rounded-lg border border-gray-200 p-4 text-sm text-red-600 space-y-2 dark:border-neutral-800 dark:text-red-400">
+          <div className="rounded-lg border border-border p-4 text-sm text-red-600 space-y-2 dark:text-red-400">
             <p>Could not load lead details.</p>
             <Button variant="outline" size="sm" onClick={() => refetch()}>
               Retry
@@ -380,8 +380,8 @@ export function LeadDetailDrawer() {
         ) : (
           <>
             {duplicateConflict && (
-              <div className="rounded-lg border border-amber-300 bg-amber-50/50 p-3 text-xs space-y-2 dark:border-amber-900 dark:bg-neutral-950">
-                <p className="font-medium text-gray-900 dark:text-gray-100">
+              <div className="rounded-lg border border-amber-300 bg-amber-50/50 p-3 text-xs space-y-2">
+                <p className="font-medium text-foreground">
                   Duplicate match found: {duplicateConflict.name}
                 </p>
                 <div className="flex gap-2">
@@ -410,9 +410,9 @@ export function LeadDetailDrawer() {
             )}
 
             {/* Source Verification Section */}
-            <section className="rounded-lg border border-gray-200 bg-gray-50 p-3.5 space-y-2 dark:border-neutral-800 dark:bg-neutral-950">
+            <section className="rounded-lg border border-border bg-muted/50 p-3.5 space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                <div className="flex items-center gap-2 font-medium text-gray-800 dark:text-gray-200">
+                <div className="flex items-center gap-2 font-medium text-foreground">
                   <span>
                     Source:{" "}
                     {lead.sourcePlatform
@@ -420,19 +420,19 @@ export function LeadDetailDrawer() {
                       : "Manual"}
                   </span>
                   {lead.sourceUrl && lead.hiringSignal && (
-                    <span className="inline-flex items-center gap-1 text-gray-600 dark:text-gray-400">
+                    <span className="inline-flex items-center gap-1 text-muted-foreground">
                       <CheckCircle2 className="h-3.5 w-3.5 text-green-600" />
                       Verified source
                     </span>
                   )}
                 </div>
-                <span className="text-gray-500">
+                <span className="text-muted-foreground">
                   Found {lead.createdAt.slice(0, 10)}
                 </span>
               </div>
 
               {(lead.rawText || lead.sourceSnippet) && (
-                <p className="text-xs text-gray-600 dark:text-gray-400 whitespace-pre-wrap break-words">
+                <p className="text-xs text-muted-foreground whitespace-pre-wrap break-words">
                   {lead.rawText || lead.sourceSnippet}
                 </p>
               )}
@@ -442,7 +442,7 @@ export function LeadDetailDrawer() {
                   href={buildExternalUrl(lead.sourceUrl)}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-1 text-xs font-medium text-indigo-600 hover:underline dark:text-indigo-400"
+                  className="inline-flex items-center gap-1 text-xs font-medium text-brand hover:underline"
                 >
                   {lead.sourceUrl}
                   <ExternalLink className="h-3 w-3 shrink-0" />
@@ -452,12 +452,12 @@ export function LeadDetailDrawer() {
 
             {/* Editable Fields */}
             <section className="space-y-3">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-gray-500">
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                 Details & Contacts
               </h3>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <div>
-                  <label className="block text-[11px] text-gray-500 mb-1">
+                  <label className="block text-[11px] text-muted-foreground mb-1">
                     Email
                   </label>
                   <Input
@@ -470,7 +470,7 @@ export function LeadDetailDrawer() {
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] text-gray-500 mb-1">
+                  <label className="block text-[11px] text-muted-foreground mb-1">
                     WhatsApp
                   </label>
                   <Input
@@ -485,7 +485,7 @@ export function LeadDetailDrawer() {
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] text-gray-500 mb-1">
+                  <label className="block text-[11px] text-muted-foreground mb-1">
                     Instagram
                   </label>
                   <Input
@@ -500,7 +500,7 @@ export function LeadDetailDrawer() {
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] text-gray-500 mb-1">
+                  <label className="block text-[11px] text-muted-foreground mb-1">
                     Website
                   </label>
                   <Input
@@ -515,7 +515,7 @@ export function LeadDetailDrawer() {
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] text-gray-500 mb-1">
+                  <label className="block text-[11px] text-muted-foreground mb-1">
                     Country
                   </label>
                   <Input
@@ -529,7 +529,7 @@ export function LeadDetailDrawer() {
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] text-gray-500 mb-1">
+                  <label className="block text-[11px] text-muted-foreground mb-1">
                     City
                   </label>
                   <Input
@@ -541,7 +541,7 @@ export function LeadDetailDrawer() {
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] text-gray-500 mb-1">
+                  <label className="block text-[11px] text-muted-foreground mb-1">
                     Type
                   </label>
                   <Select
@@ -560,7 +560,7 @@ export function LeadDetailDrawer() {
                   </Select>
                 </div>
                 <div>
-                  <label className="block text-[11px] text-gray-500 mb-1">
+                  <label className="block text-[11px] text-muted-foreground mb-1">
                     Budget
                   </label>
                   <Input
@@ -575,7 +575,7 @@ export function LeadDetailDrawer() {
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] text-gray-500 mb-1">
+                  <label className="block text-[11px] text-muted-foreground mb-1">
                     Followers
                   </label>
                   <Input
@@ -595,7 +595,7 @@ export function LeadDetailDrawer() {
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] text-gray-500 mb-1">
+                  <label className="block text-[11px] text-muted-foreground mb-1">
                     Next follow-up
                   </label>
                   <div className="flex gap-1.5">
@@ -624,7 +624,7 @@ export function LeadDetailDrawer() {
             {FEATURE_HOOKS ? (
               <section className="space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="text-xs font-semibold uppercase tracking-wider text-gray-500">
+                  <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                     Outreach Message
                   </h3>
                   <div className="flex items-center gap-2">
@@ -675,7 +675,7 @@ export function LeadDetailDrawer() {
                       {lead.hookContext.requirements.map((req) => (
                         <span
                           key={req}
-                          className="inline-flex items-center rounded border border-gray-200 bg-gray-100 px-2 py-0.5 text-[11px] font-medium text-gray-700 dark:border-neutral-800 dark:bg-neutral-800 dark:text-gray-300"
+                          className="inline-flex items-center rounded border border-border bg-muted px-2 py-0.5 text-[11px] font-medium text-foreground"
                         >
                           {req}
                         </span>
@@ -779,7 +779,7 @@ export function LeadDetailDrawer() {
                 />
 
                 {/* Grounding source line */}
-                <p className="text-xs text-gray-500 dark:text-gray-400">
+                <p className="text-xs text-muted-foreground">
                   {lead.hookContext &&
                   lead.hookContext.sourceType !== "generic" &&
                   lead.hookContext.basedOn ? (
@@ -792,7 +792,7 @@ export function LeadDetailDrawer() {
                             href={buildExternalUrl(lead.sourceUrl)}
                             target="_blank"
                             rel="noreferrer"
-                            className="font-medium text-indigo-600 hover:underline dark:text-indigo-400"
+                            className="font-medium text-brand hover:underline"
                           >
                             View source
                           </a>
@@ -818,7 +818,7 @@ export function LeadDetailDrawer() {
                       href={buildWhatsAppUrl(draft.whatsapp, activeMessageText)}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-indigo-600 px-3 text-xs font-medium text-white hover:bg-indigo-700"
+                      className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-primary px-3 text-xs font-medium text-primary-foreground hover:bg-primary/90"
                     >
                       <MessageCircle className="h-3.5 w-3.5" />
                       Open WhatsApp
@@ -827,7 +827,7 @@ export function LeadDetailDrawer() {
                   {draft.email && (
                     <a
                       href={mailtoHref}
-                      className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3 text-xs font-medium text-gray-800 hover:bg-gray-50 dark:border-neutral-800 dark:bg-neutral-900 dark:text-gray-200"
+                      className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border bg-card px-3 text-xs font-medium text-foreground hover:bg-muted/50"
                     >
                       <Mail className="h-3.5 w-3.5" />
                       Open email
@@ -842,7 +842,7 @@ export function LeadDetailDrawer() {
                       }
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3 text-xs font-medium text-gray-800 hover:bg-gray-50 dark:border-neutral-800 dark:bg-neutral-900 dark:text-gray-200"
+                      className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border bg-card px-3 text-xs font-medium text-foreground hover:bg-muted/50"
                     >
                       <ExternalLink className="h-3.5 w-3.5" />
                       Open profile
@@ -853,7 +853,7 @@ export function LeadDetailDrawer() {
             ) : (
               <section className="space-y-2">
                 <div className="flex items-center justify-between">
-                  <h3 className="text-xs font-semibold uppercase tracking-wider text-gray-500">
+                  <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                     Outreach Message
                   </h3>
                   <Button
@@ -897,7 +897,7 @@ export function LeadDetailDrawer() {
                       )}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-indigo-600 px-3 text-xs font-medium text-white hover:bg-indigo-700"
+                      className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-primary px-3 text-xs font-medium text-primary-foreground hover:bg-primary/90"
                     >
                       <MessageCircle className="h-3.5 w-3.5" />
                       Open WhatsApp
@@ -906,7 +906,7 @@ export function LeadDetailDrawer() {
                   {draft.email && (
                     <a
                       href={mailtoHref}
-                      className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3 text-xs font-medium text-gray-800 hover:bg-gray-50 dark:border-neutral-800 dark:bg-neutral-900 dark:text-gray-200"
+                      className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border bg-card px-3 text-xs font-medium text-foreground hover:bg-muted/50"
                     >
                       <Mail className="h-3.5 w-3.5" />
                       Open email
@@ -917,7 +917,7 @@ export function LeadDetailDrawer() {
                       href={buildInstagramUrl(draft.instagram)}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3 text-xs font-medium text-gray-800 hover:bg-gray-50 dark:border-neutral-800 dark:bg-neutral-900 dark:text-gray-200"
+                      className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border bg-card px-3 text-xs font-medium text-foreground hover:bg-muted/50"
                     >
                       <Instagram className="h-3.5 w-3.5" />
                       Open Instagram
@@ -928,8 +928,8 @@ export function LeadDetailDrawer() {
             )}
 
             {/* Notes & Activity Timeline */}
-            <section className="space-y-3 border-t border-gray-200 pt-4 dark:border-neutral-800">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-gray-500">
+            <section className="space-y-3 border-t border-border pt-4">
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                 Notes & Activity
               </h3>
               <form onSubmit={handleAddNote} className="flex gap-2">
@@ -948,10 +948,10 @@ export function LeadDetailDrawer() {
                   {lead.noteEntries!.map((n) => (
                     <li
                       key={n.id}
-                      className="rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-xs dark:border-neutral-800 dark:bg-neutral-950"
+                      className="rounded-lg border border-border bg-muted/50 px-3 py-2 text-xs"
                     >
-                      <p className="text-gray-800 dark:text-gray-200">{n.text}</p>
-                      <p className="mt-0.5 text-[11px] text-gray-400">
+                      <p className="text-foreground">{n.text}</p>
+                      <p className="mt-0.5 text-[11px] text-muted-foreground/60">
                         {new Date(n.createdAt).toLocaleString()}
                       </p>
                     </li>
@@ -959,14 +959,14 @@ export function LeadDetailDrawer() {
                 </ul>
               )}
 
-              <ul className="space-y-1.5 text-xs text-gray-600 dark:text-gray-400">
+              <ul className="space-y-1.5 text-xs text-muted-foreground">
                 {[...(lead.activity ?? [])]
                   .reverse()
                   .slice(0, 15)
                   .map((act) => (
                     <li
                       key={act.id}
-                      className="flex items-center justify-between gap-2 py-1 border-b border-gray-100 dark:border-neutral-800/60"
+                      className="flex items-center justify-between gap-2 py-1 border-b border-border"
                     >
                       <span className="truncate">
                         {act.type === "status_change"
@@ -978,7 +978,7 @@ export function LeadDetailDrawer() {
                               `Updated ${act.field} → ${act.to || "cleared"}`
                             : act.detail || act.type}
                       </span>
-                      <span className="shrink-0 text-[11px] text-gray-400">
+                      <span className="shrink-0 text-[11px] text-muted-foreground/60">
                         {new Date(act.at).toLocaleDateString()}
                       </span>
                     </li>
@@ -991,7 +991,7 @@ export function LeadDetailDrawer() {
 
       {/* Footer */}
       {lead && (
-        <div className="sticky bottom-0 z-10 border-t border-gray-200 px-5 py-3 flex flex-wrap items-center justify-between gap-2 bg-gray-50 dark:border-neutral-800 dark:bg-neutral-950">
+        <div className="sticky bottom-0 z-10 border-t border-border px-5 py-3 flex flex-wrap items-center justify-between gap-2 bg-muted/50">
           {notFitOpen ? (
             <form
               onSubmit={handleNotFitSubmit}

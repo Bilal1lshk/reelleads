@@ -19,6 +19,9 @@ import type { AutopilotRun, SavedSearch } from "@/types/lead";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Badge } from "@/components/ui/badge";
+import { Switch } from "@/components/ui/switch";
+import { PageHeader } from "@/components/ui/page-header";
 import { useToast } from "@/components/providers";
 
 export default function AutopilotPage() {
@@ -130,7 +133,7 @@ export default function AutopilotPage() {
     return (
       <div className="mx-auto max-w-4xl space-y-4">
         <h1 className="text-lg font-semibold">Autopilot</h1>
-        <p className="text-sm text-gray-500">
+        <p className="text-sm text-muted-foreground">
           Autopilot recurring searches are currently disabled.
         </p>
       </div>
@@ -147,29 +150,22 @@ export default function AutopilotPage() {
 
   return (
     <div className="mx-auto max-w-4xl space-y-5 min-w-0">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-lg font-semibold tracking-tight text-gray-900 dark:text-gray-100">
-            Autopilot
-          </h1>
-          <p className="text-xs text-gray-500 dark:text-gray-400">
-            Recurring searches that add qualified leads to your CRM and send
-            morning SMTP digests.
-          </p>
-        </div>
-        <Link href="/search">
-          <Button size="sm" variant="outline" className="min-h-[44px] sm:min-h-[32px]">
-            New search
+      <PageHeader
+        title="Autopilot"
+        description="Recurring searches that add qualified leads to your CRM and send morning email digests."
+        actions={
+          <Button size="sm" asChild>
+            <Link href="/search">New search</Link>
           </Button>
-        </Link>
-      </div>
+        }
+      />
 
       {smtpStatus && !smtpStatus.configured && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-gray-200 bg-white px-4 py-3 text-xs text-gray-600 dark:border-neutral-800 dark:bg-neutral-900 dark:text-gray-300">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-card px-4 py-3 text-xs text-muted-foreground">
           <span>Email digest off: configure SMTP in Settings</span>
           <Link
             href="/settings"
-            className="font-medium text-indigo-600 hover:underline dark:text-indigo-400"
+            className="font-medium text-brand hover:underline"
           >
             Open Settings
           </Link>
@@ -177,12 +173,12 @@ export default function AutopilotPage() {
       )}
 
       {isError && (
-        <div className="flex items-center justify-between rounded-lg border border-gray-200 bg-white px-4 py-3 text-sm text-gray-700 dark:border-neutral-800 dark:bg-neutral-900 dark:text-gray-300">
+        <div className="flex items-center justify-between rounded-lg border border-border bg-card px-4 py-3 text-sm text-foreground">
           <span>Could not load saved searches.</span>
           <button
             type="button"
             onClick={() => refetch()}
-            className="text-sm font-medium text-indigo-600 hover:underline dark:text-indigo-400 cursor-pointer"
+            className="text-sm font-medium text-brand hover:underline cursor-pointer"
           >
             Retry
           </button>
@@ -195,7 +191,7 @@ export default function AutopilotPage() {
           <Skeleton className="h-24 w-full rounded-lg" />
         </div>
       ) : savedSearches.length === 0 ? (
-        <div className="rounded-lg border border-gray-200 bg-white p-6 text-sm text-gray-500 dark:border-neutral-800 dark:bg-neutral-900 dark:text-gray-400">
+        <div className="rounded-lg border border-border bg-card p-6 text-sm text-muted-foreground">
           No saved searches yet. Run a search and click Save this search.
         </div>
       ) : (
@@ -210,49 +206,59 @@ export default function AutopilotPage() {
             return (
               <li
                 key={item.id}
-                className="min-w-0 rounded-lg border border-gray-200 bg-white dark:border-neutral-800 dark:bg-neutral-900"
+                className="min-w-0 overflow-hidden rounded-xl border border-border bg-card shadow-card"
               >
                 <div className="flex flex-wrap items-start justify-between gap-3 p-4">
-                  <div className="min-w-0 flex-1 space-y-1">
+                  <div className="min-w-0 flex-1 space-y-1.5">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-medium text-gray-900 dark:text-gray-100">
+                      <span className="text-[13px] font-semibold text-foreground">
                         {item.name}
                       </span>
-                      <span className="rounded border border-gray-200 bg-gray-50 px-1.5 py-0.5 text-[11px] font-medium capitalize text-gray-600 dark:border-neutral-700 dark:bg-neutral-800 dark:text-gray-300">
+                      <Badge
+                        variant={item.active ? "success" : "outline"}
+                        className="px-1.5 py-0 text-[10px] capitalize"
+                      >
+                        {item.active ? "Active" : "Paused"}
+                      </Badge>
+                      <Badge
+                        variant="outline"
+                        className="px-1.5 py-0 text-[10px] capitalize"
+                      >
                         {item.schedule}
-                      </span>
-                      <span className="text-xs text-gray-500 dark:text-gray-400">
+                      </Badge>
+                      <span className="text-[11px] tabular-nums text-muted-foreground">
                         Min score {item.minScore}
                       </span>
                     </div>
-                    <p className="truncate text-xs text-gray-500 dark:text-gray-400">
-                      Niches: {item.params.niche}
-                      {item.digestEmail ? ` · Digest: ${item.digestEmail}` : ""}
+                    <p className="truncate text-[12px] text-muted-foreground">
+                      {item.params.niche}
+                      {item.digestEmail ? ` · ${item.digestEmail}` : ""}
                     </p>
-                    <p className="text-xs text-gray-500 dark:text-gray-400">
-                      Last run:{" "}
-                      {item.lastRunAt ? formatRelativeTime(item.lastRunAt) : "Never"}
-                      {lastRun ? ` (${lastRun.newLeadIds.length} new)` : ""}
+                    <p className="text-[11.5px] text-muted-foreground">
+                      Last run{" "}
+                      {item.lastRunAt
+                        ? formatRelativeTime(item.lastRunAt)
+                        : "never"}
+                      {lastRun ? ` · ${lastRun.newLeadIds.length} new` : ""}
                       {" · "}
-                      Next run:{" "}
+                      Next{" "}
                       {item.active && item.nextRunAt
                         ? new Date(item.nextRunAt).toLocaleString()
-                        : "Off"}
+                        : "off"}
                     </p>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-2">
-                    <label className="inline-flex min-h-[44px] sm:min-h-[32px] items-center gap-1.5 px-1 text-xs text-gray-600 dark:text-gray-300 cursor-pointer">
-                      <input
-                        type="checkbox"
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <label className="mr-1 inline-flex items-center gap-2 text-[11.5px] text-muted-foreground cursor-pointer">
+                      <Switch
                         checked={item.active}
-                        onChange={(e) =>
+                        onCheckedChange={(checked) =>
                           toggleMutation.mutate({
                             id: item.id,
-                            active: e.target.checked,
+                            active: checked,
                           })
                         }
-                        className="h-3.5 w-3.5 accent-indigo-600"
+                        aria-label={`Toggle ${item.name}`}
                       />
                       Active
                     </label>
@@ -263,12 +269,11 @@ export default function AutopilotPage() {
                       variant="outline"
                       disabled={isRunning}
                       onClick={() => handleRunNow(item.id)}
-                      className="min-h-[44px] sm:min-h-[32px]"
                     >
                       {isRunning ? (
                         <Loader2 className="h-3.5 w-3.5 animate-spin" />
                       ) : (
-                        <Play className="h-3.5 w-3.5" />
+                        <Play className="h-3.5 w-3.5" strokeWidth={1.8} />
                       )}
                       {isRunning ? "Running..." : "Run now"}
                     </Button>
@@ -291,20 +296,19 @@ export default function AutopilotPage() {
                           });
                         }
                       }}
-                      className="min-h-[44px] sm:min-h-[32px]"
                     >
                       Edit
                     </Button>
 
                     <Button
                       type="button"
-                      size="sm"
+                      size="icon-sm"
                       variant="ghost"
                       aria-label={`Delete ${item.name}`}
                       onClick={() => deleteMutation.mutate(item.id)}
-                      className="min-h-[44px] min-w-[44px] sm:min-h-[32px] sm:min-w-0 text-gray-500 hover:text-red-600"
+                      className="text-muted-foreground hover:text-destructive"
                     >
-                      <Trash2 className="h-3.5 w-3.5" />
+                      <Trash2 className="h-3.5 w-3.5" strokeWidth={1.8} />
                     </Button>
                   </div>
                 </div>
@@ -315,10 +319,10 @@ export default function AutopilotPage() {
                       e.preventDefault();
                       saveEditMutation.mutate(item.id);
                     }}
-                    className="grid grid-cols-1 gap-3 border-t border-gray-100 bg-gray-50/50 p-4 text-xs sm:grid-cols-5 dark:border-neutral-800 dark:bg-neutral-950/40"
+                    className="grid grid-cols-1 gap-3 border-t border-border bg-muted/40 p-4 text-xs sm:grid-cols-5"
                   >
                     <div className="sm:col-span-2">
-                      <label className="block text-gray-500 mb-1">Name</label>
+                      <label className="block text-muted-foreground mb-1">Name</label>
                       <Input
                         value={editDraft.name}
                         onChange={(e) =>
@@ -328,7 +332,7 @@ export default function AutopilotPage() {
                       />
                     </div>
                     <div>
-                      <label className="block text-gray-500 mb-1">Schedule</label>
+                      <label className="block text-muted-foreground mb-1">Schedule</label>
                       <select
                         value={editDraft.schedule}
                         onChange={(e) =>
@@ -340,7 +344,7 @@ export default function AutopilotPage() {
                               | "weekly",
                           }))
                         }
-                        className="h-9 w-full rounded-[8px] border border-gray-200 bg-white px-2 text-sm dark:border-neutral-800 dark:bg-neutral-950"
+                        className="h-9 w-full rounded-lg border border-border bg-card px-2 text-sm"
                       >
                         <option value="off">Off</option>
                         <option value="daily">Daily</option>
@@ -348,7 +352,7 @@ export default function AutopilotPage() {
                       </select>
                     </div>
                     <div>
-                      <label className="block text-gray-500 mb-1">
+                      <label className="block text-muted-foreground mb-1">
                         Min score
                       </label>
                       <Input
@@ -365,7 +369,7 @@ export default function AutopilotPage() {
                       />
                     </div>
                     <div>
-                      <label className="block text-gray-500 mb-1">
+                      <label className="block text-muted-foreground mb-1">
                         Digest email
                       </label>
                       <Input
@@ -400,7 +404,7 @@ export default function AutopilotPage() {
                   </form>
                 )}
 
-                <div className="border-t border-gray-100 px-4 py-2 dark:border-neutral-800">
+                <div className="border-t border-border px-4 py-2">
                   <button
                     type="button"
                     onClick={() =>
@@ -411,7 +415,7 @@ export default function AutopilotPage() {
                         return next;
                       })
                     }
-                    className="inline-flex min-h-[36px] items-center gap-1 text-xs font-medium text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-200 cursor-pointer"
+                    className="inline-flex min-h-[36px] items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground cursor-pointer"
                   >
                     {isExpanded ? (
                       <ChevronDown className="h-3.5 w-3.5" />
@@ -424,27 +428,27 @@ export default function AutopilotPage() {
                   {isExpanded && (
                     <div className="mt-2 pb-2">
                       {runs.length === 0 ? (
-                        <p className="text-xs text-gray-500">
+                        <p className="text-xs text-muted-foreground">
                           No runs recorded yet.
                         </p>
                       ) : (
-                        <ul className="divide-y divide-gray-100 text-xs dark:divide-neutral-800">
+                        <ul className="divide-y divide-border text-xs">
                           {runs.slice(0, 5).map((run) => (
                             <li key={run.id} className="py-2 space-y-1">
                               <div className="flex flex-wrap items-center justify-between gap-2">
-                                <span className="font-medium text-gray-800 dark:text-gray-200">
+                                <span className="font-medium text-foreground">
                                   {new Date(run.startedAt).toLocaleString()} ·{" "}
                                   <span
                                     className={cn(
                                       run.status === "failed"
                                         ? "text-red-600 dark:text-red-400"
-                                        : "text-gray-600 dark:text-gray-300"
+                                        : "text-muted-foreground "
                                     )}
                                   >
                                     {run.status}
                                   </span>
                                 </span>
-                                <span className="text-gray-500 tabular-nums">
+                                <span className="text-muted-foreground tabular-nums">
                                   {run.newLeadIds.length} new ·{" "}
                                   {run.duplicatesSkipped} duplicates skipped
                                   {run.digestStatus
@@ -453,7 +457,7 @@ export default function AutopilotPage() {
                                 </span>
                               </div>
                               {run.perSource.length > 0 && (
-                                <p className="text-gray-500 dark:text-gray-400">
+                                <p className="text-muted-foreground">
                                   {run.perSource
                                     .map((s) =>
                                       s.error

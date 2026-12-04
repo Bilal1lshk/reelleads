@@ -15,13 +15,21 @@ import {
   ArrowDown,
   ArrowUp,
   ArrowUpDown,
+  Bookmark,
   CheckCircle2,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   Columns3,
   Download,
   ExternalLink,
   Plus,
   RotateCcw,
+  Search,
+  SlidersHorizontal,
   Trash2,
+  Users,
+  X,
 } from "lucide-react";
 import {
   bulkLeadsAction,
@@ -38,7 +46,6 @@ import { useLeadsStore } from "@/lib/store";
 import {
   ALL_LEAD_STATUSES,
   buildExternalUrl,
-  buildInstagramUrl,
   cn,
   formatFollowers,
   LEAD_STATUS_LABELS,
@@ -53,8 +60,14 @@ import type {
   LeadType,
   SavedView,
 } from "@/types/lead";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Select } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ScoreBadge } from "@/components/score-badge";
 import { LeadDetailDrawer } from "@/components/lead-detail-drawer";
@@ -71,6 +84,7 @@ const DEFAULT_COLUMN_ORDER = [
   "country",
   "city",
   "score",
+  "whyThisLead",
   "status",
   "email",
   "whatsapp",
@@ -89,8 +103,13 @@ const DEFAULT_COLUMN_ORDER = [
 ];
 
 const DEFAULT_VISIBILITY: VisibilityState = {
+  type: false,
+  country: false,
   city: false,
+  instagram: false,
+  whyThisLead: false,
   website: false,
+  sourceUrl: false,
   followers: false,
   postsPerWeek: false,
   budgetSignal: false,
@@ -109,6 +128,7 @@ const COLUMN_LABELS: Record<string, string> = {
   country: "Country",
   city: "City",
   score: "Score",
+  whyThisLead: "Why matched",
   status: "Status",
   email: "Email",
   whatsapp: "WhatsApp",
@@ -161,12 +181,12 @@ function InlineTextCell({
             setEditing(true);
           }}
           className={cn(
-            "min-h-[24px] text-left text-xs text-gray-800 hover:bg-gray-100 rounded px-1 -mx-1 dark:text-gray-200 dark:hover:bg-neutral-800 cursor-text",
+            "min-h-[24px] rounded-md px-1.5 -mx-1.5 text-left text-[12.5px] text-foreground transition-colors hover:bg-muted cursor-text",
             scrollable ? "inline-block whitespace-nowrap" : "block w-full truncate"
           )}
           title={value || placeholder || "Click to edit"}
         >
-          {value || <span className="text-gray-400">—</span>}
+          {value || <span className="text-muted-foreground/50">{placeholder || "—"}</span>}
         </button>
       </div>
     );
@@ -192,7 +212,7 @@ function InlineTextCell({
           setEditing(false);
         }
       }}
-      className="h-7 w-full min-w-[90px] rounded border border-indigo-600 bg-white px-1.5 text-xs text-gray-900 focus:outline-none dark:bg-neutral-950 dark:text-gray-100"
+      className="h-7 w-full min-w-[90px] rounded-md border border-ring bg-card px-1.5 text-[12.5px] text-foreground shadow-xs focus:outline-none"
     />
   );
 }
@@ -224,14 +244,14 @@ function InlineTagsCell({
       {tags.map((t) => (
         <span
           key={t}
-          className="inline-flex items-center gap-1 rounded border border-gray-200 bg-gray-100 px-1.5 py-0.5 text-[11px] text-gray-700 dark:border-neutral-700 dark:bg-neutral-800 dark:text-gray-300"
+          className="inline-flex items-center gap-1 rounded-md border border-border bg-muted px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground"
         >
           {t}
           <button
             type="button"
             aria-label={`Remove tag ${t}`}
             onClick={() => onSave(tags.filter((x) => x !== t))}
-            className="text-gray-400 hover:text-gray-700 cursor-pointer"
+            className="text-muted-foreground/60 hover:text-foreground cursor-pointer"
           >
             ×
           </button>
@@ -253,17 +273,45 @@ function InlineTagsCell({
             }
           }}
           placeholder="tag..."
-          className="h-6 w-16 rounded border border-indigo-600 bg-white px-1 text-[11px] focus:outline-none dark:bg-neutral-950"
+          className="h-6 w-16 rounded-md border border-ring bg-card px-1 text-[11px] focus:outline-none"
         />
       ) : (
         <button
           type="button"
           onClick={() => setAdding(true)}
-          className="rounded px-1 text-[11px] text-gray-400 hover:bg-gray-100 hover:text-gray-700 dark:hover:bg-neutral-800 cursor-pointer"
+          className="rounded px-1 text-[11px] text-muted-foreground/60 hover:bg-muted hover:text-foreground cursor-pointer"
         >
           +tag
         </button>
       )}
+    </div>
+  );
+}
+
+function FilterToggle({
+  id,
+  label,
+  checked,
+  onChange,
+}: {
+  id: string;
+  label: string;
+  checked: boolean;
+  onChange: (next: boolean) => void;
+}) {
+  return (
+    <div className="flex items-center gap-2">
+      <Checkbox
+        id={id}
+        checked={checked}
+        onCheckedChange={(next) => onChange(next === true)}
+      />
+      <label
+        htmlFor={id}
+        className="cursor-pointer text-[12px] leading-5 text-muted-foreground"
+      >
+        {label}
+      </label>
     </div>
   );
 }
@@ -279,6 +327,7 @@ export function LeadsTableView({ savedOnly = false }: { savedOnly?: boolean }) {
     clearSelectedIds,
     openDrawer,
     filters,
+    setSearch,
     setTypeFilter,
     setPlatformFilter,
     setCountryFilter,
@@ -300,6 +349,7 @@ export function LeadsTableView({ savedOnly = false }: { savedOnly?: boolean }) {
 
   const [addModalOpen, setAddModalOpen] = React.useState(false);
   const [columnsMenuOpen, setColumnsMenuOpen] = React.useState(false);
+  const [filtersOpen, setFiltersOpen] = React.useState(false);
   const [columnVisibility, setColumnVisibility] =
     React.useState<VisibilityState>(DEFAULT_VISIBILITY);
   const [columnOrder, setColumnOrder] =
@@ -462,45 +512,71 @@ export function LeadsTableView({ savedOnly = false }: { savedOnly?: boolean }) {
   const allVisibleSelected =
     leads.length > 0 && leads.every((l) => selectedIds.includes(l.id));
 
+  const advancedFilterCount = React.useMemo(() => {
+    const f = filters;
+    let count = 0;
+    if (f.niche?.trim()) count++;
+    if (f.location?.trim()) count++;
+    if (f.country && f.country !== "all") count++;
+    if (f.companySize && f.companySize !== "all") count++;
+    if (f.emailStatus && f.emailStatus !== "all") count++;
+    if (f.keywords?.trim()) count++;
+    if (f.tag?.trim()) count++;
+    if (f.minScore) count++;
+    if (f.maxScore) count++;
+    if (f.dateFrom) count++;
+    if (f.dateTo) count++;
+    if (f.hasEmail) count++;
+    if (f.hasWhatsApp) count++;
+    if (f.qualityOnly) count++;
+    if (f.showLowScore === false) count++;
+    if (FEATURE_AUTOPILOT && f.freshToday) count++;
+    return count;
+  }, [filters]);
+
+  const hasAnyFilters = Boolean(
+    filters.search?.trim() ||
+      filters.status !== "all" ||
+      filters.platform !== "all" ||
+      filters.type !== "all" ||
+      advancedFilterCount > 0
+  );
+
   const columns = React.useMemo(
     () => [
       columnHelper.display({
         id: "select",
         size: 36,
         header: () => (
-          <input
-            type="checkbox"
+          <Checkbox
             aria-label="Select all rows"
             checked={allVisibleSelected}
-            onChange={() =>
-              allVisibleSelected
-                ? clearSelectedIds()
-                : setSelectedIds(leads.map((l) => l.id))
+            onCheckedChange={(next) =>
+              next === true
+                ? setSelectedIds(leads.map((l) => l.id))
+                : clearSelectedIds()
             }
-            className="h-3.5 w-3.5 rounded border-gray-300 accent-indigo-600 cursor-pointer"
           />
         ),
         cell: ({ row }) => (
-          <input
-            type="checkbox"
+          <Checkbox
             aria-label={`Select ${row.original.name}`}
             checked={selectedIds.includes(row.original.id)}
             onClick={(e) => e.stopPropagation()}
-            onChange={() => toggleSelectId(row.original.id)}
-            className="h-3.5 w-3.5 rounded border-gray-300 accent-indigo-600 cursor-pointer"
+            onCheckedChange={() => toggleSelectId(row.original.id)}
           />
         ),
       }),
       columnHelper.accessor("name", {
         header: "Name",
-        size: 230,
+        size: 260,
         cell: ({ row }) => {
           const l = row.original;
           return (
-            <div className="flex w-[210px] max-w-[210px] items-center gap-1.5 overflow-hidden">
+            <div className="flex w-full min-w-0 items-center gap-1.5 overflow-hidden">
               {l.sourceUrl && l.hiringSignal && (
                 <span title="Verified source with hiring signal">
-                  <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-green-600" />
+                  <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
                 </span>
               )}
               <InlineTextCell
@@ -513,11 +589,11 @@ export function LeadsTableView({ savedOnly = false }: { savedOnly?: boolean }) {
       }),
       columnHelper.accessor("sourcePlatform", {
         header: "Source",
-        size: 95,
+        size: 90,
         cell: ({ getValue }) => {
           const p = getValue();
           return (
-            <span className="text-xs text-gray-600 dark:text-gray-400">
+            <span className="text-[12px] text-muted-foreground">
               {p ? PLATFORM_LABELS[p] || p : "Manual"}
             </span>
           );
@@ -527,21 +603,24 @@ export function LeadsTableView({ savedOnly = false }: { savedOnly?: boolean }) {
         header: "Type",
         size: 120,
         cell: ({ row }) => (
-          <select
-            aria-label="Lead type"
-            value={row.original.type}
-            onClick={(e) => e.stopPropagation()}
-            onChange={(e) =>
-              inlineSave(row.original.id, { type: e.target.value as LeadType })
-            }
-            className="h-7 rounded border border-transparent bg-transparent text-xs text-gray-700 hover:border-gray-200 focus:border-indigo-600 focus:outline-none dark:text-gray-300 dark:hover:border-neutral-700"
-          >
-            {Object.entries(LEAD_TYPE_LABELS).map(([k, label]) => (
-              <option key={k} value={k}>
-                {label}
-              </option>
-            ))}
-          </select>
+          <span className="relative inline-flex max-w-full items-center">
+            <select
+              aria-label="Lead type"
+              value={row.original.type}
+              onClick={(e) => e.stopPropagation()}
+              onChange={(e) =>
+                inlineSave(row.original.id, { type: e.target.value as LeadType })
+              }
+              className="h-7 w-full appearance-none rounded-md border border-transparent bg-transparent pl-1.5 pr-5 text-[12px] text-foreground transition-colors hover:border-border hover:bg-muted focus:border-ring focus:outline-none"
+            >
+              {Object.entries(LEAD_TYPE_LABELS).map(([k, label]) => (
+                <option key={k} value={k}>
+                  {label}
+                </option>
+              ))}
+            </select>
+            <ChevronDown className="pointer-events-none absolute right-1 h-3 w-3 text-muted-foreground/60" />
+          </span>
         ),
       }),
       columnHelper.accessor("country", {
@@ -566,50 +645,97 @@ export function LeadsTableView({ savedOnly = false }: { savedOnly?: boolean }) {
       }),
       columnHelper.accessor("score", {
         header: "Score",
-        size: 72,
+        size: 68,
         cell: ({ getValue }) => <ScoreBadge score={getValue()} />,
       }),
       columnHelper.accessor("status", {
         header: "Status",
-        size: 145,
+        size: 140,
         cell: ({ row }) => {
           const st = row.original.status;
           const dot = STATUS_DOT_COLORS[st] || "bg-gray-400";
           return (
             <div
-              className="inline-flex items-center gap-1.5"
+              className="relative inline-flex max-w-full items-center gap-1.5"
               onClick={(e) => e.stopPropagation()}
             >
-              <span className={cn("h-2 w-2 rounded-full shrink-0", dot)} />
-              <select
-                aria-label="Lead status"
-                value={st}
-                onChange={(e) =>
-                  inlineSave(row.original.id, {
-                    status: e.target.value as LeadStatus,
-                  })
-                }
-                className="h-7 rounded border border-transparent bg-transparent text-xs font-medium text-gray-800 hover:border-gray-200 focus:border-indigo-600 focus:outline-none dark:text-gray-200 dark:hover:border-neutral-700"
-              >
-                {ALL_LEAD_STATUSES.map((s) => (
-                  <option key={s} value={s}>
-                    {LEAD_STATUS_LABELS[s]}
-                  </option>
-                ))}
-              </select>
+              <span className={cn("h-1.5 w-1.5 shrink-0 rounded-full", dot)} />
+              <span className="relative inline-flex items-center">
+                <select
+                  aria-label="Lead status"
+                  value={st}
+                  onChange={(e) =>
+                    inlineSave(row.original.id, {
+                      status: e.target.value as LeadStatus,
+                    })
+                  }
+                  className="h-7 appearance-none rounded-md border border-transparent bg-transparent pl-0.5 pr-5 text-[12px] font-medium text-foreground transition-colors hover:border-border hover:bg-muted focus:border-ring focus:outline-none"
+                >
+                  {ALL_LEAD_STATUSES.map((s) => (
+                    <option key={s} value={s}>
+                      {LEAD_STATUS_LABELS[s]}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown className="pointer-events-none absolute right-1 h-3 w-3 text-muted-foreground/60" />
+              </span>
             </div>
           );
         },
       }),
       columnHelper.accessor("email", {
         header: "Email",
-        size: 180,
+        size: 250,
+        cell: ({ row }) => {
+          const ev = row.original.emailVerification;
+          const badgeVariant =
+            ev?.status === "verified"
+              ? "success"
+              : ev?.status === "risky"
+              ? "warning"
+              : ev?.status === "invalid"
+              ? "danger"
+              : null;
+          const badgeLabel =
+            ev?.status === "verified"
+              ? "Verified"
+              : ev?.status === "risky"
+              ? ev.isRoleAddress
+                ? "Role"
+                : "Risky"
+              : ev?.status === "invalid"
+              ? "Invalid"
+              : "";
+          return (
+            <div className="flex min-w-0 items-center gap-1.5">
+              <InlineTextCell
+                value={row.original.email || ""}
+                placeholder="Add email"
+                onSave={(v) => inlineSave(row.original.id, { email: v.trim() })}
+              />
+              {badgeLabel && badgeVariant && (
+                <Badge
+                  variant={badgeVariant}
+                  title={`MX: ${ev?.mxValid === true ? "valid" : ev?.mxValid === false ? "missing" : "unknown"}${ev?.isRoleAddress ? " · Role address" : ""}${ev?.isDisposable ? " · Disposable" : ""}`}
+                  className="shrink-0 px-1 py-0 text-[10px]"
+                >
+                  {badgeLabel}
+                </Badge>
+              )}
+            </div>
+          );
+        },
+      }),
+      columnHelper.accessor("whyThisLead", {
+        header: "Why matched",
+        size: 200,
         cell: ({ row }) => (
-          <InlineTextCell
-            value={row.original.email || ""}
-            placeholder="Add email"
-            onSave={(v) => inlineSave(row.original.id, { email: v.trim() })}
-          />
+          <span
+            title={row.original.whyThisLead}
+            className="block max-w-full truncate text-[12px] text-muted-foreground"
+          >
+            {row.original.whyThisLead || "—"}
+          </span>
         ),
       }),
       columnHelper.accessor("whatsapp", {
@@ -625,7 +751,7 @@ export function LeadsTableView({ savedOnly = false }: { savedOnly?: boolean }) {
       }),
       columnHelper.accessor("instagram", {
         header: "Instagram",
-        size: 140,
+        size: 130,
         cell: ({ row }) => {
           const ig = row.original.instagram || "";
           return (
@@ -637,18 +763,6 @@ export function LeadsTableView({ savedOnly = false }: { savedOnly?: boolean }) {
                   inlineSave(row.original.id, { instagram: v.trim() })
                 }
               />
-              {ig && (
-                <a
-                  href={buildInstagramUrl(ig)}
-                  target="_blank"
-                  rel="noreferrer"
-                  onClick={(e) => e.stopPropagation()}
-                  aria-label="Open Instagram"
-                  className="text-gray-400 hover:text-indigo-600"
-                >
-                  <ExternalLink className="h-3 w-3" />
-                </a>
-              )}
             </div>
           );
         },
@@ -669,14 +783,14 @@ export function LeadsTableView({ savedOnly = false }: { savedOnly?: boolean }) {
         size: 95,
         cell: ({ getValue }) => {
           const url = getValue();
-          if (!url) return <span className="text-xs text-gray-400">—</span>;
+          if (!url) return <span className="text-[12px] text-muted-foreground/50">—</span>;
           return (
             <a
               href={buildExternalUrl(url)}
               target="_blank"
               rel="noreferrer"
               onClick={(e) => e.stopPropagation()}
-              className="inline-flex items-center gap-1 text-xs font-medium text-indigo-600 hover:underline dark:text-indigo-400"
+              className="inline-flex items-center gap-1 text-[12px] font-medium text-brand hover:underline"
             >
               Source
               <ExternalLink className="h-3 w-3" />
@@ -688,7 +802,7 @@ export function LeadsTableView({ savedOnly = false }: { savedOnly?: boolean }) {
         header: "Followers",
         size: 90,
         cell: ({ getValue }) => (
-          <span className="text-xs tabular-nums text-gray-600 dark:text-gray-400">
+          <span className="text-[12px] tabular-nums text-muted-foreground">
             {formatFollowers(getValue())}
           </span>
         ),
@@ -730,7 +844,7 @@ export function LeadsTableView({ savedOnly = false }: { savedOnly?: boolean }) {
         cell: ({ getValue }) => {
           const v = getValue();
           return (
-            <span className="text-xs tabular-nums text-gray-500">
+            <span className="text-[12px] tabular-nums text-muted-foreground">
               {v ? v.slice(0, 10) : "—"}
             </span>
           );
@@ -794,8 +908,8 @@ export function LeadsTableView({ savedOnly = false }: { savedOnly?: boolean }) {
                       className={cn(
                         "h-2 w-2 rounded-full",
                         hasSpecific
-                          ? "bg-green-600"
-                          : "bg-gray-300 dark:bg-neutral-700"
+                          ? "bg-emerald-500"
+                          : "bg-muted-foreground/30"
                       )}
                     />
                   </span>
@@ -808,7 +922,7 @@ export function LeadsTableView({ savedOnly = false }: { savedOnly?: boolean }) {
         header: "Added",
         size: 95,
         cell: ({ getValue }) => (
-          <span className="text-xs tabular-nums text-gray-500">
+          <span className="text-[12px] tabular-nums text-muted-foreground">
             {getValue().slice(0, 10)}
           </span>
         ),
@@ -829,6 +943,14 @@ export function LeadsTableView({ savedOnly = false }: { savedOnly?: boolean }) {
     onColumnOrderChange: setColumnOrder,
     getCoreRowModel: getCoreRowModel(),
   });
+
+  const tableMinWidth = React.useMemo(
+    () =>
+      table
+        .getVisibleLeafColumns()
+        .reduce((sum, column) => sum + column.getSize(), 0),
+    [table, effectiveColumnVisibility]
+  );
 
   const handleExportCsv = async () => {
     try {
@@ -878,86 +1000,127 @@ export function LeadsTableView({ savedOnly = false }: { savedOnly?: boolean }) {
 
   return (
     <div className="space-y-3">
-      {/* Saved Filter Views */}
-      <div className="flex flex-wrap items-center gap-2 text-xs">
-        <span className="text-gray-500">Views:</span>
-        <button
-          type="button"
-          onClick={resetFilters}
-          className="rounded-md border border-gray-200 bg-white px-2.5 py-1 font-medium text-gray-700 hover:bg-gray-50 dark:border-neutral-800 dark:bg-neutral-900 dark:text-gray-300 cursor-pointer"
-        >
-          Default
-        </button>
-        {savedViews.map((v: SavedView) => (
-          <span
-            key={v.id}
-            className="inline-flex items-center gap-1 rounded-md border border-gray-200 bg-white px-2.5 py-1 dark:border-neutral-800 dark:bg-neutral-900"
-          >
-            <button
-              type="button"
-              onClick={() => applyFilters(v.filters)}
-              className="font-medium text-gray-700 hover:text-indigo-600 dark:text-gray-300 cursor-pointer"
-            >
-              {v.name}
-            </button>
-            <button
-              type="button"
-              aria-label={`Delete view ${v.name}`}
-              onClick={() => deleteViewMutation.mutate(v.id)}
-              className="text-gray-400 hover:text-red-600 cursor-pointer"
-            >
-              ×
-            </button>
-          </span>
-        ))}
-        {showSaveView ? (
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (saveViewName.trim()) saveViewMutation.mutate();
-            }}
-            className="inline-flex items-center gap-1"
-          >
-            <Input
-              value={saveViewName}
-              onChange={(e) => setSaveViewName(e.target.value)}
-              placeholder="View name..."
-              className="h-7 w-36 text-xs"
-              autoFocus
-            />
-            <Button type="submit" size="sm">
-              Save
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant="ghost"
-              onClick={() => setShowSaveView(false)}
-            >
-              Cancel
-            </Button>
-          </form>
-        ) : (
+      {/* Saved views */}
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
+        <span className="inline-flex items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+          <Bookmark className="h-3 w-3" strokeWidth={1.8} />
+          Views
+        </span>
+        <div className="flex flex-wrap items-center gap-1.5">
           <button
             type="button"
-            onClick={() => setShowSaveView(true)}
-            className="text-indigo-600 hover:underline dark:text-indigo-400 cursor-pointer"
+            onClick={resetFilters}
+            className={cn(
+              "inline-flex h-7 items-center rounded-md border px-2.5 text-[11.5px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 cursor-pointer",
+              !hasAnyFilters
+                ? "border-foreground/15 bg-foreground text-background"
+                : "border-border bg-card text-muted-foreground hover:bg-muted hover:text-foreground"
+            )}
           >
-            + Save current view
+            All leads
           </button>
-        )}
+          {savedViews.map((v: SavedView) => (
+            <span
+              key={v.id}
+              className="inline-flex h-7 items-center overflow-hidden rounded-md border border-border bg-card text-[11.5px]"
+            >
+              <button
+                type="button"
+                onClick={() => applyFilters(v.filters)}
+                className="inline-flex h-full items-center px-2.5 font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground cursor-pointer"
+              >
+                {v.name}
+              </button>
+              <button
+                type="button"
+                aria-label={`Delete view ${v.name}`}
+                onClick={() => deleteViewMutation.mutate(v.id)}
+                className="inline-flex h-full items-center border-l border-border px-1.5 text-muted-foreground/60 transition-colors hover:bg-destructive/10 hover:text-destructive cursor-pointer"
+              >
+                <X className="h-3 w-3" />
+              </button>
+            </span>
+          ))}
+          {showSaveView ? (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (saveViewName.trim()) saveViewMutation.mutate();
+              }}
+              className="inline-flex items-center gap-1"
+            >
+              <Input
+                value={saveViewName}
+                onChange={(e) => setSaveViewName(e.target.value)}
+                placeholder="View name..."
+                aria-label="New view name"
+                className="h-7 w-36 text-[12px]"
+                autoFocus
+              />
+              <Button
+                type="submit"
+                size="xs"
+                disabled={!saveViewName.trim() || saveViewMutation.isPending}
+              >
+                Save
+              </Button>
+              <Button
+                type="button"
+                size="icon-xs"
+                variant="ghost"
+                aria-label="Cancel saving view"
+                onClick={() => setShowSaveView(false)}
+              >
+                <X className="h-3 w-3" />
+              </Button>
+            </form>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setShowSaveView(true)}
+              className="inline-flex h-7 items-center gap-1 rounded-md px-1.5 text-[11.5px] font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground cursor-pointer"
+            >
+              <Plus className="h-3 w-3" strokeWidth={2} />
+              Save current view
+            </button>
+          )}
+        </div>
       </div>
 
-      {/* Filters & Toolbar */}
-      <div className="rounded-lg border border-gray-200 bg-white p-3 space-y-2.5 dark:border-neutral-800 dark:bg-neutral-900">
-        <div className="flex flex-wrap items-center gap-2">
-          <select
+      {/* Search & filters */}
+      <div className="rounded-xl border border-border bg-card shadow-card">
+        <div className="flex flex-wrap items-center gap-2 p-2.5">
+          <div className="relative min-w-[190px] flex-1 sm:max-w-[300px]">
+            <Search
+              className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground"
+              strokeWidth={1.8}
+            />
+            <Input
+              aria-label="Search leads"
+              value={filters.search ?? ""}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search name, email, niche..."
+              className="h-8 pl-8 pr-8 text-[12.5px]"
+            />
+            {filters.search ? (
+              <button
+                type="button"
+                aria-label="Clear search"
+                onClick={() => setSearch("")}
+                className="absolute right-1.5 top-1/2 inline-flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded text-muted-foreground/70 transition-colors hover:bg-muted hover:text-foreground cursor-pointer"
+              >
+                <X className="h-3 w-3" />
+              </button>
+            ) : null}
+          </div>
+
+          <Select
             aria-label="Filter by status"
             value={filters.status ?? "all"}
             onChange={(e) =>
               setStatusFilter(e.target.value as LeadStatus | "all")
             }
-            className="h-8 rounded-lg border border-gray-200 bg-white px-2 text-xs dark:border-neutral-800 dark:bg-neutral-950"
+            className="h-8 w-auto min-w-[124px] text-[12.5px]"
           >
             <option value="all">All statuses</option>
             {ALL_LEAD_STATUSES.map((s) => (
@@ -965,31 +1128,42 @@ export function LeadsTableView({ savedOnly = false }: { savedOnly?: boolean }) {
                 {LEAD_STATUS_LABELS[s]}
               </option>
             ))}
-          </select>
+          </Select>
 
-          <select
+          <Select
             aria-label="Filter by source"
             value={filters.platform ?? "all"}
             onChange={(e) =>
               setPlatformFilter(e.target.value as LeadPlatform | "all")
             }
-            className="h-8 rounded-lg border border-gray-200 bg-white px-2 text-xs dark:border-neutral-800 dark:bg-neutral-950"
+            className="h-8 w-auto min-w-[118px] text-[12.5px]"
           >
             <option value="all">All sources</option>
             {(
-              ["linkedin", "youtube", "reddit", "google_cse", "exa", "tavily", "instagram", "google_places", "manual", "csv_import"] as LeadPlatform[]
+              [
+                "linkedin",
+                "youtube",
+                "reddit",
+                "google_cse",
+                "exa",
+                "tavily",
+                "instagram",
+                "google_places",
+                "manual",
+                "csv_import",
+              ] as LeadPlatform[]
             ).map((p) => (
               <option key={p} value={p}>
                 {PLATFORM_LABELS[p]}
               </option>
             ))}
-          </select>
+          </Select>
 
-          <select
+          <Select
             aria-label="Filter by type"
             value={filters.type ?? "all"}
             onChange={(e) => setTypeFilter(e.target.value as LeadType | "all")}
-            className="h-8 rounded-lg border border-gray-200 bg-white px-2 text-xs dark:border-neutral-800 dark:bg-neutral-950"
+            className="h-8 w-auto min-w-[112px] text-[12.5px]"
           >
             <option value="all">All types</option>
             {Object.entries(LEAD_TYPE_LABELS).map(([k, label]) => (
@@ -997,218 +1171,387 @@ export function LeadsTableView({ savedOnly = false }: { savedOnly?: boolean }) {
                 {label}
               </option>
             ))}
-          </select>
+          </Select>
 
-          <Input
-            aria-label="Filter by country"
-            value={filters.country === "all" ? "" : filters.country ?? ""}
-            onChange={(e) =>
-              setCountryFilter(e.target.value.trim() || "all")
-            }
-            placeholder="Country..."
-            className="h-8 w-28 text-xs"
-          />
-
-          <Input
-            aria-label="Filter by tag"
-            value={filters.tag ?? ""}
-            onChange={(e) => setTagFilter(e.target.value)}
-            placeholder="Tag..."
-            className="h-8 w-24 text-xs"
-          />
-
-          <div className="flex items-center gap-1 text-xs">
-            <span className="text-gray-500">Score</span>
-            <Input
-              type="number"
-              aria-label="Min score"
-              value={filters.minScore || ""}
-              onChange={(e) => setMinScore(Number(e.target.value) || 0)}
-              placeholder="Min"
-              className="h-8 w-14 text-xs"
+          <Button
+            variant={filtersOpen ? "secondary" : "outline"}
+            size="sm"
+            onClick={() => setFiltersOpen((open) => !open)}
+            aria-expanded={filtersOpen}
+            aria-controls="advanced-lead-filters"
+            className="gap-1.5"
+          >
+            <SlidersHorizontal className="h-3.5 w-3.5" strokeWidth={1.8} />
+            Filters
+            {advancedFilterCount > 0 ? (
+              <Badge
+                variant="brand"
+                className="px-1 py-0 text-[10px] tabular-nums"
+              >
+                {advancedFilterCount}
+              </Badge>
+            ) : null}
+            <ChevronDown
+              className={cn(
+                "h-3.5 w-3.5 text-muted-foreground transition-transform",
+                filtersOpen && "rotate-180"
+              )}
+              strokeWidth={1.8}
             />
-            <span className="text-gray-400">–</span>
-            <Input
-              type="number"
-              aria-label="Max score"
-              value={filters.maxScore || ""}
-              onChange={(e) => setMaxScore(Number(e.target.value) || 0)}
-              placeholder="Max"
-              className="h-8 w-14 text-xs"
-            />
-          </div>
+          </Button>
 
-          <Input
-            type="date"
-            aria-label="Date added from"
-            value={filters.dateFrom ?? ""}
-            onChange={(e) => setDateFrom(e.target.value)}
-            className="h-8 w-32 text-xs"
-          />
-          <Input
-            type="date"
-            aria-label="Date added to"
-            value={filters.dateTo ?? ""}
-            onChange={(e) => setDateTo(e.target.value)}
-            className="h-8 w-32 text-xs"
-          />
-        </div>
-
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-gray-100 dark:border-neutral-800">
-          <div className="flex flex-wrap items-center gap-3 text-xs text-gray-700 dark:text-gray-300">
-            <label className="inline-flex items-center gap-1.5 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={Boolean(filters.hasEmail)}
-                onChange={(e) => setHasEmail(e.target.checked)}
-                className="h-3.5 w-3.5 accent-indigo-600"
-              />
-              Has email
-            </label>
-            <label className="inline-flex items-center gap-1.5 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={Boolean(filters.hasWhatsApp)}
-                onChange={(e) => setHasWhatsApp(e.target.checked)}
-                className="h-3.5 w-3.5 accent-indigo-600"
-              />
-              Has WhatsApp
-            </label>
-            <label className="inline-flex items-center gap-1.5 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={Boolean(filters.qualityOnly)}
-                onChange={(e) => setQualityOnly(e.target.checked)}
-                className="h-3.5 w-3.5 accent-indigo-600"
-              />
-              Contact + source required
-            </label>
-            <label className="inline-flex items-center gap-1.5 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={Boolean(filters.showLowScore)}
-                onChange={(e) => setShowLowScore(e.target.checked)}
-                className="h-3.5 w-3.5 accent-indigo-600"
-              />
-              Show low-score (&lt;50)
-            </label>
-            {FEATURE_AUTOPILOT && (
-              <label className="inline-flex items-center gap-1.5 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={Boolean(filters.freshToday)}
-                  onChange={(e) =>
-                    applyFilters({ ...filters, freshToday: e.target.checked })
-                  }
-                  className="h-3.5 w-3.5 accent-indigo-600"
-                />
-                Fresh today
-              </label>
-            )}
-            <button
-              type="button"
-              onClick={resetFilters}
-              className="inline-flex items-center gap-1 text-gray-500 hover:text-gray-900 cursor-pointer"
-            >
-              <RotateCcw className="h-3 w-3" />
-              Reset
-            </button>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2 relative">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setColumnsMenuOpen((o) => !o)}
-            >
-              <Columns3 className="h-3.5 w-3.5" />
-              Columns
-            </Button>
-
-            {columnsMenuOpen && (
-              <div className="absolute right-0 top-10 z-30 w-64 rounded-[10px] border border-gray-200 bg-white p-2.5 shadow-md space-y-1 dark:border-neutral-800 dark:bg-neutral-900">
-                <div className="flex items-center justify-between px-1 pb-1 border-b border-gray-100 text-xs font-medium dark:border-neutral-800">
-                  <span>Columns</span>
+          <div className="ml-auto flex flex-wrap items-center gap-1.5">
+            <Popover open={columnsMenuOpen} onOpenChange={setColumnsMenuOpen}>
+              <PopoverTrigger asChild>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  aria-label="Choose visible columns"
+                >
+                  <Columns3 className="h-3.5 w-3.5" strokeWidth={1.8} />
+                  <span className="hidden lg:inline">Columns</span>
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent align="end" className="w-64 p-0">
+                <div className="flex items-center justify-between border-b border-border px-3 py-2">
+                  <span className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+                    Columns
+                  </span>
                   <button
                     type="button"
                     onClick={() => setColumnsMenuOpen(false)}
-                    className="text-gray-400 hover:text-gray-700"
+                    className="text-[11.5px] font-medium text-muted-foreground transition-colors hover:text-foreground cursor-pointer"
                   >
                     Done
                   </button>
                 </div>
-                <div className="max-h-64 overflow-y-auto space-y-1">
+                <div className="max-h-72 overflow-y-auto p-1.5 scrollbar-thin">
                   {columnOrder
                     .filter((id) => id !== "select")
                     .map((colId) => {
                       const col = table.getColumn(colId);
                       if (!col) return null;
+                      const index = columnOrder.indexOf(colId);
                       return (
                         <div
                           key={colId}
-                          className="flex items-center justify-between gap-2 px-1 py-0.5 text-xs"
+                          className="flex items-center justify-between gap-2 rounded-md px-1.5 py-1 transition-colors hover:bg-muted/60"
                         >
-                          <label className="flex items-center gap-2 cursor-pointer flex-1">
-                            <input
-                              type="checkbox"
+                          <div className="flex min-w-0 items-center gap-2">
+                            <Checkbox
+                              id={`column-${colId}`}
                               checked={col.getIsVisible()}
-                              onChange={col.getToggleVisibilityHandler()}
-                              className="h-3.5 w-3.5 accent-indigo-600"
+                              onCheckedChange={(next) =>
+                                col.toggleVisibility(next === true)
+                              }
                             />
-                            <span>{COLUMN_LABELS[colId] || colId}</span>
-                          </label>
-                          <div className="flex gap-1">
-                            <button
+                            <label
+                              htmlFor={`column-${colId}`}
+                              className="cursor-pointer truncate text-[12.5px] text-foreground"
+                            >
+                              {COLUMN_LABELS[colId] || colId}
+                            </label>
+                          </div>
+                          <div className="flex shrink-0 items-center gap-0.5">
+                            <Button
                               type="button"
-                              aria-label={`Move ${colId} up`}
+                              variant="ghost"
+                              size="icon-xs"
+                              aria-label={`Move ${COLUMN_LABELS[colId] || colId} up`}
                               onClick={() => moveColumn(colId, -1)}
-                              className="p-0.5 text-gray-400 hover:text-gray-700"
+                              disabled={index <= 1}
+                              className="text-muted-foreground"
                             >
                               <ArrowUp className="h-3 w-3" />
-                            </button>
-                            <button
+                            </Button>
+                            <Button
                               type="button"
-                              aria-label={`Move ${colId} down`}
+                              variant="ghost"
+                              size="icon-xs"
+                              aria-label={`Move ${COLUMN_LABELS[colId] || colId} down`}
                               onClick={() => moveColumn(colId, 1)}
-                              className="p-0.5 text-gray-400 hover:text-gray-700"
+                              disabled={index >= columnOrder.length - 1}
+                              className="text-muted-foreground"
                             >
                               <ArrowDown className="h-3 w-3" />
-                            </button>
+                            </Button>
                           </div>
                         </div>
                       );
                     })}
                 </div>
-              </div>
-            )}
+              </PopoverContent>
+            </Popover>
 
             <Button
               variant="outline"
               size="sm"
               onClick={handleExportCsv}
               disabled={leads.length === 0}
+              aria-label="Export CSV"
             >
-              <Download className="h-3.5 w-3.5" />
-              Export CSV
+              <Download className="h-3.5 w-3.5" strokeWidth={1.8} />
+              <span className="hidden lg:inline">Export</span>
             </Button>
 
             <Button size="sm" onClick={() => setAddModalOpen(true)}>
-              <Plus className="h-3.5 w-3.5" />
+              <Plus className="h-3.5 w-3.5" strokeWidth={2} />
               Add lead
             </Button>
           </div>
         </div>
+
+        {filtersOpen ? (
+          <div
+            id="advanced-lead-filters"
+            className="border-t border-border bg-muted/30 px-3 py-3"
+          >
+            <div className="grid grid-cols-1 gap-x-3 gap-y-2.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+              <div className="space-y-1">
+                <Label htmlFor="filter-niche">Niche</Label>
+                <Input
+                  id="filter-niche"
+                  value={filters.niche ?? ""}
+                  onChange={(e) =>
+                    applyFilters({ ...filters, niche: e.target.value, page: 1 })
+                  }
+                  placeholder="e.g. fitness coaching"
+                  className="h-8 text-[12px]"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <Label htmlFor="filter-location">Location</Label>
+                <Input
+                  id="filter-location"
+                  value={filters.location ?? ""}
+                  onChange={(e) =>
+                    applyFilters({
+                      ...filters,
+                      location: e.target.value,
+                      page: 1,
+                    })
+                  }
+                  placeholder="City or region"
+                  className="h-8 text-[12px]"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <Label htmlFor="filter-country">Country</Label>
+                <Input
+                  id="filter-country"
+                  value={filters.country === "all" ? "" : filters.country ?? ""}
+                  onChange={(e) =>
+                    setCountryFilter(e.target.value || "all")
+                  }
+                  placeholder="Any country"
+                  className="h-8 text-[12px]"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <Label htmlFor="filter-company-size">Company size</Label>
+                <Select
+                  id="filter-company-size"
+                  value={filters.companySize ?? "all"}
+                  onChange={(e) =>
+                    applyFilters({
+                      ...filters,
+                      companySize: e.target.value as Lead["companySize"] | "all",
+                      page: 1,
+                    })
+                  }
+                  className="h-8 text-[12px]"
+                >
+                  <option value="all">Any size</option>
+                  <option value="solo">Solo (&lt;5K)</option>
+                  <option value="small">Small (5K–50K)</option>
+                  <option value="medium">Medium (50K–250K)</option>
+                  <option value="large">Large (250K+)</option>
+                </Select>
+              </div>
+
+              <div className="space-y-1">
+                <Label htmlFor="filter-email-status">Email quality</Label>
+                <Select
+                  id="filter-email-status"
+                  value={filters.emailStatus ?? "all"}
+                  onChange={(e) =>
+                    applyFilters({
+                      ...filters,
+                      emailStatus: e.target.value as
+                        | "all"
+                        | "verified"
+                        | "risky"
+                        | "invalid",
+                      page: 1,
+                    })
+                  }
+                  className="h-8 text-[12px]"
+                >
+                  <option value="all">Any email</option>
+                  <option value="verified">Verified MX</option>
+                  <option value="risky">Role / risky</option>
+                  <option value="invalid">Invalid</option>
+                </Select>
+              </div>
+
+              <div className="space-y-1">
+                <Label htmlFor="filter-keywords">Keywords</Label>
+                <Input
+                  id="filter-keywords"
+                  value={filters.keywords ?? ""}
+                  onChange={(e) =>
+                    applyFilters({
+                      ...filters,
+                      keywords: e.target.value,
+                      page: 1,
+                    })
+                  }
+                  placeholder="Any keyword"
+                  className="h-8 text-[12px]"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <Label htmlFor="filter-tag">Tag</Label>
+                <Input
+                  id="filter-tag"
+                  value={filters.tag ?? ""}
+                  onChange={(e) => setTagFilter(e.target.value)}
+                  placeholder="Any tag"
+                  className="h-8 text-[12px]"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <Label>Score range</Label>
+                <div className="flex items-center gap-1.5">
+                  <Input
+                    type="number"
+                    aria-label="Minimum score"
+                    value={filters.minScore || ""}
+                    onChange={(e) =>
+                      setMinScore(Number(e.target.value) || 0)
+                    }
+                    placeholder="Min"
+                    min={0}
+                    max={100}
+                    className="h-8 text-[12px]"
+                  />
+                  <span className="text-[11px] text-muted-foreground">–</span>
+                  <Input
+                    type="number"
+                    aria-label="Maximum score"
+                    value={filters.maxScore || ""}
+                    onChange={(e) =>
+                      setMaxScore(Number(e.target.value) || 0)
+                    }
+                    placeholder="Max"
+                    min={0}
+                    max={100}
+                    className="h-8 text-[12px]"
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <Label htmlFor="filter-date-from">Added from</Label>
+                <Input
+                  id="filter-date-from"
+                  type="date"
+                  value={filters.dateFrom ?? ""}
+                  onChange={(e) => setDateFrom(e.target.value)}
+                  className="h-8 text-[12px]"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <Label htmlFor="filter-date-to">Added to</Label>
+                <Input
+                  id="filter-date-to"
+                  type="date"
+                  value={filters.dateTo ?? ""}
+                  onChange={(e) => setDateTo(e.target.value)}
+                  className="h-8 text-[12px]"
+                />
+              </div>
+            </div>
+
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-border pt-3">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                <FilterToggle
+                  id="filter-has-email"
+                  label="Has email"
+                  checked={Boolean(filters.hasEmail)}
+                  onChange={setHasEmail}
+                />
+                <FilterToggle
+                  id="filter-has-whatsapp"
+                  label="Has WhatsApp"
+                  checked={Boolean(filters.hasWhatsApp)}
+                  onChange={setHasWhatsApp}
+                />
+                <FilterToggle
+                  id="filter-quality"
+                  label="Contact + source required"
+                  checked={Boolean(filters.qualityOnly)}
+                  onChange={setQualityOnly}
+                />
+                <FilterToggle
+                  id="filter-low-score"
+                  label="Show low-score (<50)"
+                  checked={Boolean(filters.showLowScore)}
+                  onChange={setShowLowScore}
+                />
+                {FEATURE_AUTOPILOT ? (
+                  <FilterToggle
+                    id="filter-fresh-today"
+                    label="Fresh today"
+                    checked={Boolean(filters.freshToday)}
+                    onChange={(next) =>
+                      applyFilters({ ...filters, freshToday: next })
+                    }
+                  />
+                ) : null}
+              </div>
+
+              <div className="flex items-center gap-1.5">
+                <Button
+                  variant="ghost"
+                  size="xs"
+                  onClick={resetFilters}
+                  disabled={!hasAnyFilters}
+                >
+                  <RotateCcw className="h-3 w-3" strokeWidth={1.8} />
+                  Reset all
+                </Button>
+                <Button
+                  variant="outline"
+                  size="xs"
+                  onClick={() => setFiltersOpen(false)}
+                >
+                  Done
+                </Button>
+              </div>
+            </div>
+          </div>
+        ) : null}
       </div>
 
-      {/* Duplicate conflict banner from inline edit */}
-      {duplicateConflict && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-300 bg-white px-3 py-2 text-xs dark:border-amber-900 dark:bg-neutral-900">
+      {/* Duplicate conflict from inline edit */}
+      {duplicateConflict ? (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-300/70 bg-amber-50 px-3.5 py-2.5 text-[12.5px] text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-200">
           <span>
-            Duplicate match: <strong>{duplicateConflict.duplicateName}</strong>
+            Possible duplicate:{" "}
+            <strong className="font-semibold">
+              {duplicateConflict.duplicateName}
+            </strong>
           </span>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-1.5">
             <Button
-              size="sm"
+              size="xs"
               onClick={() =>
                 patchMutation.mutate({
                   id: duplicateConflict.leadId,
@@ -1222,7 +1565,7 @@ export function LeadsTableView({ savedOnly = false }: { savedOnly?: boolean }) {
               Merge
             </Button>
             <Button
-              size="sm"
+              size="xs"
               variant="outline"
               onClick={() =>
                 patchMutation.mutate({
@@ -1234,7 +1577,7 @@ export function LeadsTableView({ savedOnly = false }: { savedOnly?: boolean }) {
               Keep separate
             </Button>
             <Button
-              size="sm"
+              size="xs"
               variant="ghost"
               onClick={() => setDuplicateConflict(null)}
             >
@@ -1242,16 +1585,25 @@ export function LeadsTableView({ savedOnly = false }: { savedOnly?: boolean }) {
             </Button>
           </div>
         </div>
-      )}
+      ) : null}
 
-      {/* Bulk Action Bar */}
-      {selectedIds.length > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-indigo-200 bg-white px-3 py-2 text-xs dark:border-indigo-900 dark:bg-neutral-900">
-          <span className="font-medium text-gray-900 dark:text-gray-100">
+      {/* Bulk actions */}
+      {selectedIds.length > 0 ? (
+        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-brand/25 bg-brand-soft/60 px-3 py-2 shadow-card">
+          <span className="text-[12px] font-semibold tabular-nums text-brand">
             {selectedIds.length} selected
           </span>
-          <div className="flex flex-wrap items-center gap-2">
-            <select
+          <Button
+            variant="ghost"
+            size="xs"
+            onClick={clearSelectedIds}
+            className="text-brand hover:bg-brand/10 hover:text-brand"
+          >
+            Clear
+          </Button>
+
+          <div className="ml-auto flex flex-wrap items-center gap-1.5">
+            <Select
               aria-label="Bulk status change"
               defaultValue=""
               onChange={(e) => {
@@ -1263,7 +1615,7 @@ export function LeadsTableView({ savedOnly = false }: { savedOnly?: boolean }) {
                 });
                 e.target.value = "";
               }}
-              className="h-7 rounded border border-gray-200 bg-white px-2 text-xs dark:border-neutral-800 dark:bg-neutral-950"
+              className="h-7 w-auto min-w-[130px] text-[12px]"
             >
               <option value="" disabled>
                 Set status...
@@ -1273,7 +1625,7 @@ export function LeadsTableView({ savedOnly = false }: { savedOnly?: boolean }) {
                   {LEAD_STATUS_LABELS[s]}
                 </option>
               ))}
-            </select>
+            </Select>
 
             <form
               onSubmit={(e) => {
@@ -1292,9 +1644,10 @@ export function LeadsTableView({ savedOnly = false }: { savedOnly?: boolean }) {
                 value={bulkTagInput}
                 onChange={(e) => setBulkTagInput(e.target.value)}
                 placeholder="Add tag..."
-                className="h-7 w-24 text-xs"
+                aria-label="Tag to add"
+                className="h-7 w-28 text-[12px]"
               />
-              <Button type="submit" size="sm" variant="outline">
+              <Button type="submit" size="xs" variant="outline">
                 Tag
               </Button>
             </form>
@@ -1302,12 +1655,13 @@ export function LeadsTableView({ savedOnly = false }: { savedOnly?: boolean }) {
             <div className="inline-flex items-center gap-1">
               <Input
                 type="date"
+                aria-label="Follow-up date"
                 value={bulkFollowUp}
                 onChange={(e) => setBulkFollowUp(e.target.value)}
-                className="h-7 w-32 text-xs"
+                className="h-7 w-[138px] text-[12px]"
               />
               <Button
-                size="sm"
+                size="xs"
                 variant="outline"
                 disabled={!bulkFollowUp}
                 onClick={() =>
@@ -1322,174 +1676,246 @@ export function LeadsTableView({ savedOnly = false }: { savedOnly?: boolean }) {
               </Button>
             </div>
 
-            <Button size="sm" variant="outline" onClick={handleExportCsv}>
+            <Button
+              size="xs"
+              variant="outline"
+              onClick={handleExportCsv}
+              disabled={bulkMutation.isPending}
+            >
               Export
             </Button>
             <Button
-              size="sm"
+              size="xs"
               variant="destructive"
               onClick={() =>
                 bulkMutation.mutate({ ids: selectedIds, action: "delete" })
               }
+              disabled={bulkMutation.isPending}
             >
-              <Trash2 className="h-3.5 w-3.5" />
+              <Trash2 className="h-3 w-3" strokeWidth={1.8} />
               Delete
             </Button>
           </div>
         </div>
-      )}
+      ) : null}
 
       {/* Table */}
       {isLoading ? (
-        <div className="rounded-lg border border-gray-200 bg-white p-4 space-y-2 dark:border-neutral-800 dark:bg-neutral-900">
-          {Array.from({ length: 8 }).map((_, i) => (
-            <Skeleton key={i} className="h-9 w-full" />
-          ))}
+        <div className="overflow-hidden rounded-xl border border-border bg-card shadow-card">
+          <div className="flex h-9 items-center gap-6 border-b border-border bg-muted/40 px-3">
+            <Skeleton className="h-2.5 w-4" />
+            <Skeleton className="h-2.5 w-24" />
+            <Skeleton className="h-2.5 w-14" />
+            <Skeleton className="h-2.5 w-10" />
+            <Skeleton className="h-2.5 w-20" />
+            <Skeleton className="h-2.5 w-16" />
+          </div>
+          <div className="divide-y divide-border/60">
+            {Array.from({ length: 8 }).map((_, i) => (
+              <div key={i} className="flex h-11 items-center gap-6 px-3">
+                <Skeleton className="h-3.5 w-3.5 rounded" />
+                <Skeleton className="h-3.5 w-44" />
+                <Skeleton className="h-3.5 w-16" />
+                <Skeleton className="h-3.5 w-10" />
+                <Skeleton className="h-3.5 w-24" />
+                <Skeleton className="h-3.5 w-28" />
+              </div>
+            ))}
+          </div>
         </div>
       ) : isError ? (
-        <div className="rounded-lg border border-gray-200 bg-white p-6 text-center text-sm text-red-600 space-y-2 dark:border-neutral-800 dark:bg-neutral-900">
-          <p>Could not load leads.</p>
+        <div className="flex flex-col items-center gap-3 rounded-xl border border-border bg-card px-6 py-12 text-center shadow-card">
+          <p className="text-[13.5px] font-medium text-foreground">
+            Could not load leads
+          </p>
+          <p className="text-[12.5px] text-muted-foreground">
+            Check your connection and try again.
+          </p>
           <Button variant="outline" size="sm" onClick={() => refetch()}>
+            <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.8} />
             Retry
           </Button>
         </div>
       ) : leads.length === 0 ? (
-        <div className="rounded-lg border border-gray-200 bg-white p-10 text-center space-y-3 dark:border-neutral-800 dark:bg-neutral-900">
-          <p className="text-sm font-medium text-gray-900 dark:text-gray-100">
-            No leads yet. Run a search.
-          </p>
-          <div className="flex items-center justify-center gap-2">
-            <Link href="/search">
-              <Button size="sm">Run a search</Button>
-            </Link>
-            <Button variant="outline" size="sm" onClick={resetFilters}>
-              Reset filters
-            </Button>
-          </div>
-        </div>
+        <EmptyState
+          icon={Users}
+          title={hasAnyFilters ? "No leads match these filters" : "No leads yet"}
+          description={
+            hasAnyFilters
+              ? "Remove a filter or widen the search to see more results."
+              : "Run a search to discover prospects, or add a lead manually."
+          }
+          action={
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              {hasAnyFilters ? (
+                <Button variant="outline" size="sm" onClick={resetFilters}>
+                  <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.8} />
+                  Reset filters
+                </Button>
+              ) : null}
+              <Button size="sm" asChild>
+                <Link href="/search">
+                  <Search className="h-3.5 w-3.5" strokeWidth={1.8} />
+                  Find leads
+                </Link>
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setAddModalOpen(true)}
+              >
+                <Plus className="h-3.5 w-3.5" strokeWidth={1.8} />
+                Add lead
+              </Button>
+            </div>
+          }
+        />
       ) : (
-        <div className="leads-table-wrapper rounded-[10px] border border-gray-200 bg-white dark:border-neutral-800 dark:bg-neutral-900 max-h-[68vh]">
-          <table className="leads-responsive-table w-full table-fixed border-collapse text-left text-xs">
-            <thead className="sticky top-0 z-20 border-b border-gray-200 bg-gray-50 text-xs font-medium text-gray-500 dark:border-neutral-800 dark:bg-neutral-950 dark:text-gray-400">
-              {table.getHeaderGroups().map((hg) => (
-                <tr key={hg.id}>
-                  {hg.headers.map((header) => {
-                    const colId = header.column.id;
-                    const canSort = colId !== "select";
-                    const isSorted = filters.sortBy === colId;
-                    const colSize = header.getSize();
-                    return (
-                      <th
-                        key={colId}
-                        style={{ width: colSize, maxWidth: colSize }}
-                        className="relative px-3 py-2.5 select-none whitespace-nowrap overflow-hidden"
-                      >
-                        {header.isPlaceholder ? null : canSort ? (
-                          <button
-                            type="button"
-                            onClick={() => setSort(colId)}
-                            className="inline-flex items-center gap-1 hover:text-gray-900 dark:hover:text-gray-100 cursor-pointer"
-                          >
-                            {flexRender(
+        <div className="overflow-hidden rounded-xl border border-border bg-card shadow-card">
+          <div className="max-h-[calc(100dvh-20rem)] min-h-[160px] overflow-auto scrollbar-thin">
+            <table
+              className="leads-table w-full table-fixed border-collapse text-left"
+              style={{ minWidth: tableMinWidth }}
+            >
+              <thead>
+                {table.getHeaderGroups().map((hg) => (
+                  <tr key={hg.id}>
+                    {hg.headers.map((header) => {
+                      const colId = header.column.id;
+                      const canSort = colId !== "select";
+                      const isSorted = filters.sortBy === colId;
+                      const colSize = header.getSize();
+                      return (
+                        <th
+                          key={colId}
+                          style={{ width: colSize, minWidth: colSize }}
+                          className={cn(
+                            "relative select-none whitespace-nowrap px-3 py-2 text-[10.5px] font-semibold uppercase tracking-[0.06em] text-muted-foreground",
+                            colId === "select" && "pl-3 pr-0"
+                          )}
+                        >
+                          {header.isPlaceholder ? null : canSort ? (
+                            <button
+                              type="button"
+                              onClick={() => setSort(colId)}
+                              className={cn(
+                                "group/sort inline-flex items-center gap-1 rounded transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 cursor-pointer",
+                                isSorted && "text-foreground"
+                              )}
+                            >
+                              {flexRender(
+                                header.column.columnDef.header,
+                                header.getContext()
+                              )}
+                              {isSorted ? (
+                                filters.sortDir === "asc" ? (
+                                  <ArrowUp className="h-3 w-3" strokeWidth={2} />
+                                ) : (
+                                  <ArrowDown
+                                    className="h-3 w-3"
+                                    strokeWidth={2}
+                                  />
+                                )
+                              ) : (
+                                <ArrowUpDown className="h-3 w-3 opacity-0 transition-opacity group-hover/sort:opacity-50" />
+                              )}
+                            </button>
+                          ) : (
+                            flexRender(
                               header.column.columnDef.header,
                               header.getContext()
-                            )}
-                            {isSorted ? (
-                              filters.sortDir === "asc" ? (
-                                <ArrowUp className="h-3 w-3" />
-                              ) : (
-                                <ArrowDown className="h-3 w-3" />
-                              )
-                            ) : (
-                              <ArrowUpDown className="h-3 w-3 opacity-40" />
-                            )}
-                          </button>
-                        ) : (
-                          flexRender(
-                            header.column.columnDef.header,
-                            header.getContext()
-                          )
-                        )}
-                        <div
-                          onMouseDown={header.getResizeHandler()}
-                          onTouchStart={header.getResizeHandler()}
-                          className="absolute right-0 top-0 h-full w-1 cursor-col-resize hover:bg-indigo-600/40"
-                        />
-                      </th>
-                    );
-                  })}
-                </tr>
-              ))}
-            </thead>
-            <tbody className="divide-y divide-gray-100 dark:divide-neutral-800/80">
-              {table.getRowModel().rows.map((row) => (
-                <tr
-                  key={row.id}
-                  tabIndex={0}
-                  onClick={() => openDrawer(row.original.id)}
-                  onKeyDown={(e) => handleRowKeyDown(e, row.original.id)}
-                  className={cn(
-                    "h-11 hover:bg-gray-50 focus-visible:bg-gray-100 focus-visible:outline-none dark:hover:bg-neutral-800/40 cursor-pointer transition-colors",
-                    row.getIsSelected() && "bg-indigo-50/60 dark:bg-indigo-950/30"
-                  )}
-                >
-                  {row.getVisibleCells().map((cell) => {
-                    const colSize = cell.column.getSize();
-                    const isNumeric =
-                      cell.column.id === "score" ||
-                      cell.column.id === "followers" ||
-                      cell.column.id === "postsPerWeek";
-                    return (
-                      <td
-                        key={cell.id}
-                        data-label={COLUMN_LABELS[cell.column.id]}
-                        style={{ width: colSize, maxWidth: colSize }}
-                        className={cn(
-                          "px-3 py-2 align-middle overflow-hidden",
-                          isNumeric && "text-right tabular-nums"
-                        )}
-                      >
-                        {flexRender(
-                          cell.column.columnDef.cell,
-                          cell.getContext()
-                        )}
-                      </td>
-                    );
-                  })}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+                            )
+                          )}
+                          <div
+                            onMouseDown={header.getResizeHandler()}
+                            onTouchStart={header.getResizeHandler()}
+                            className="absolute right-0 top-0 h-full w-px cursor-col-resize touch-none bg-transparent transition-colors hover:bg-brand/50 active:bg-brand"
+                          />
+                        </th>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </thead>
+              <tbody>
+                {table.getRowModel().rows.map((row) => (
+                  <tr
+                    key={row.id}
+                    tabIndex={0}
+                    data-selected={row.getIsSelected()}
+                    onClick={() => openDrawer(row.original.id)}
+                    onKeyDown={(e) => handleRowKeyDown(e, row.original.id)}
+                    className={cn(
+                      "h-11 cursor-pointer border-b border-border/60 transition-colors last:border-b-0 hover:bg-muted/40 focus-visible:bg-muted/50 focus-visible:outline-none",
+                      row.getIsSelected() &&
+                        "bg-brand-soft/40 hover:bg-brand-soft/60"
+                    )}
+                  >
+                    {row.getVisibleCells().map((cell) => {
+                      const colSize = cell.column.getSize();
+                      const isNumeric =
+                        cell.column.id === "score" ||
+                        cell.column.id === "followers" ||
+                        cell.column.id === "postsPerWeek";
+                      return (
+                        <td
+                          key={cell.id}
+                          style={{ width: colSize, minWidth: colSize }}
+                          className={cn(
+                            "px-3 py-1.5 align-middle",
+                            isNumeric && "text-right tabular-nums"
+                          )}
+                        >
+                          {flexRender(
+                            cell.column.columnDef.cell,
+                            cell.getContext()
+                          )}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
 
-      {/* Pagination */}
-      {total > 0 && (
-        <div className="flex items-center justify-between text-xs text-gray-500">
-          <span>
-            Showing {(page - 1) * (filters.pageSize ?? 50) + 1}–
-            {Math.min(page * (filters.pageSize ?? 50), total)} of {total}
-          </span>
-          <div className="flex items-center gap-1.5">
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={page <= 1}
-              onClick={() => setPage(page - 1)}
-            >
-              Previous
-            </Button>
-            <span className="px-2 tabular-nums">
-              Page {page} of {totalPages}
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border bg-card px-3 py-2">
+            <span className="text-[11.5px] tabular-nums text-muted-foreground">
+              Showing{" "}
+              <span className="font-medium text-foreground">
+                {(page - 1) * (filters.pageSize ?? 50) + 1}
+              </span>
+              –
+              <span className="font-medium text-foreground">
+                {Math.min(page * (filters.pageSize ?? 50), total)}
+              </span>{" "}
+              of <span className="font-medium text-foreground">{total}</span>
             </span>
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={page >= totalPages}
-              onClick={() => setPage(page + 1)}
-            >
-              Next
-            </Button>
+            <div className="flex items-center gap-1">
+              <Button
+                variant="outline"
+                size="icon-sm"
+                aria-label="Previous page"
+                disabled={page <= 1}
+                onClick={() => setPage(page - 1)}
+              >
+                <ChevronLeft className="h-3.5 w-3.5" strokeWidth={1.8} />
+              </Button>
+              <span className="px-1.5 text-[11.5px] tabular-nums text-muted-foreground">
+                Page{" "}
+                <span className="font-medium text-foreground">{page}</span> of{" "}
+                {totalPages}
+              </span>
+              <Button
+                variant="outline"
+                size="icon-sm"
+                aria-label="Next page"
+                disabled={page >= totalPages}
+                onClick={() => setPage(page + 1)}
+              >
+                <ChevronRight className="h-3.5 w-3.5" strokeWidth={1.8} />
+              </Button>
+            </div>
           </div>
         </div>
       )}
