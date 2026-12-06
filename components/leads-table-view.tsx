@@ -81,9 +81,11 @@ const DEFAULT_COLUMN_ORDER = [
   "name",
   "sourcePlatform",
   "type",
+  "niche",
   "country",
   "city",
   "score",
+  "qualificationCategory",
   "whyThisLead",
   "status",
   "email",
@@ -125,9 +127,11 @@ const COLUMN_LABELS: Record<string, string> = {
   name: "Name",
   sourcePlatform: "Source",
   type: "Type",
+  niche: "Industry",
   country: "Country",
   city: "City",
   score: "Score",
+  qualificationCategory: "Qualification",
   whyThisLead: "Why matched",
   status: "Status",
   email: "Email",
@@ -444,6 +448,7 @@ export function LeadsTableView({ savedOnly = false }: { savedOnly?: boolean }) {
     onSuccess: () => {
       setDuplicateConflict(null);
       queryClient.invalidateQueries({ queryKey: ["leads"] });
+      queryClient.invalidateQueries({ queryKey: ["overview"] });
       notify("Saved");
     },
     onError: (err, vars, ctx) => {
@@ -467,6 +472,7 @@ export function LeadsTableView({ savedOnly = false }: { savedOnly?: boolean }) {
     mutationFn: bulkLeadsAction,
     onSuccess: (res, vars) => {
       queryClient.invalidateQueries({ queryKey: ["leads"] });
+      queryClient.invalidateQueries({ queryKey: ["overview"] });
       clearSelectedIds();
       notify(
         vars.action === "delete"
@@ -520,6 +526,7 @@ export function LeadsTableView({ savedOnly = false }: { savedOnly?: boolean }) {
     if (f.country && f.country !== "all") count++;
     if (f.companySize && f.companySize !== "all") count++;
     if (f.emailStatus && f.emailStatus !== "all") count++;
+    if (f.qualificationCategory && f.qualificationCategory !== "all") count++;
     if (f.keywords?.trim()) count++;
     if (f.tag?.trim()) count++;
     if (f.minScore) count++;
@@ -623,6 +630,17 @@ export function LeadsTableView({ savedOnly = false }: { savedOnly?: boolean }) {
           </span>
         ),
       }),
+      columnHelper.accessor("niche", {
+        header: "Industry",
+        size: 150,
+        cell: ({ row }) => (
+          <InlineTextCell
+            value={row.original.niche || ""}
+            placeholder="Add industry"
+            onSave={(value) => inlineSave(row.original.id, { niche: value.trim() })}
+          />
+        ),
+      }),
       columnHelper.accessor("country", {
         header: "Country",
         size: 120,
@@ -647,6 +665,23 @@ export function LeadsTableView({ savedOnly = false }: { savedOnly?: boolean }) {
         header: "Score",
         size: 68,
         cell: ({ getValue }) => <ScoreBadge score={getValue()} />,
+      }),
+      columnHelper.accessor("qualificationCategory", {
+        header: "Qualification",
+        size: 120,
+        cell: ({ getValue }) => {
+          const category = getValue();
+          return category ? (
+            <Badge
+              variant={category === "hot" ? "brand" : "secondary"}
+              className="px-1.5 py-0 text-[10px] capitalize"
+            >
+              {category}
+            </Badge>
+          ) : (
+            <span className="text-[12px] text-muted-foreground">Not scored</span>
+          );
+        },
       }),
       columnHelper.accessor("status", {
         header: "Status",
@@ -1394,6 +1429,31 @@ export function LeadsTableView({ savedOnly = false }: { savedOnly?: boolean }) {
                   <option value="verified">Verified MX</option>
                   <option value="risky">Role / risky</option>
                   <option value="invalid">Invalid</option>
+                </Select>
+              </div>
+
+              <div className="space-y-1">
+                <Label htmlFor="filter-qualification">Lead qualification</Label>
+                <Select
+                  id="filter-qualification"
+                  value={filters.qualificationCategory ?? "all"}
+                  onChange={(e) =>
+                    applyFilters({
+                      ...filters,
+                      qualificationCategory: e.target.value as
+                        | "all"
+                        | "hot"
+                        | "warm"
+                        | "cold",
+                      page: 1,
+                    })
+                  }
+                  className="h-8 text-[12px]"
+                >
+                  <option value="all">Any qualification</option>
+                  <option value="hot">Hot</option>
+                  <option value="warm">Warm</option>
+                  <option value="cold">Cold</option>
                 </Select>
               </div>
 

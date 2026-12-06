@@ -3,7 +3,6 @@ import { SESSION_COOKIE_NAME, verifySessionToken } from "@/lib/auth-jwt";
 
 const PUBLIC_PAGE_PATHS = new Set([
   "/login",
-  "/signup",
   "/forgot-password",
   "/reset-password",
   "/unsubscribe",
@@ -37,8 +36,8 @@ export async function middleware(req: NextRequest) {
   const token = req.cookies.get(SESSION_COOKIE_NAME)?.value;
   const session = await verifySessionToken(token);
 
-  // Redirect authenticated users away from login/signup pages
-  if (session && (pathname === "/login" || pathname === "/signup")) {
+  // Redirect authenticated users away from the login page
+  if (session && pathname === "/login") {
     return NextResponse.redirect(new URL("/", req.url));
   }
 

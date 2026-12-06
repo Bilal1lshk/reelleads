@@ -114,6 +114,8 @@ export function getScoreBreakdown(
     lead.whyThisLead,
     lead.website,
     lead.hiringSignal,
+    lead.budgetSignal,
+    lead.sourceUrl,
   ]
     .filter(Boolean)
     .join(" ")
@@ -195,7 +197,10 @@ export function getScoreBreakdown(
 
   if (lead.website?.trim()) {
     rules.push({ label: "has website", points: 10 });
+  } else {
+    rules.push({ label: "no website", points: -8 });
   }
+
   if (lead.whatsapp?.trim() || lead.instagram?.trim()) {
     rules.push({ label: "direct contact", points: 5 });
   }
@@ -203,6 +208,74 @@ export function getScoreBreakdown(
     rules.push({ label: "buying intent", points: 10 });
   } else if (typeof lead.postsPerWeek === "number" && lead.postsPerWeek >= 3) {
     rules.push({ label: "active publisher", points: 5 });
+  }
+
+  // 3. SaaS / founder decision-maker signals (additive, evidence-based)
+  const decisionMaker =
+    /\b(founder|co[- ]?founder|ceo|cto|owner|head of growth|head of marketing|growth lead|product marketing|vp marketing|cmo)\b/i.test(
+      haystack
+    );
+  if (decisionMaker) {
+    rules.push({ label: "decision-maker title", points: 10 });
+  }
+
+  const recentLaunch =
+    /\b(launch|launched|launching|beta|waitlist|product hunt|just shipped|new release|pre[- ]?seed|seed round|series a|raised|funding)\b/i.test(
+      haystack
+    );
+  if (recentLaunch) {
+    rules.push({ label: "recent launch/funding", points: 8 });
+  }
+
+  const runsAds =
+    /\b(paid ads|google ads|facebook ads|meta ads|linkedin ads|ad spend|ppc|performance marketing|paid acquisition|user acquisition)\b/i.test(
+      haystack
+    );
+  if (runsAds) {
+    rules.push({ label: "runs paid ads", points: 8 });
+  }
+
+  const hasDemoVideo =
+    /\b(demo video|product demo|explainer video|watch demo|video demo)\b/i.test(
+      haystack
+    );
+  const saysNoDemo =
+    /\b(no demo|no demo video|no explainer|without demo|missing demo|needs demo)\b/i.test(
+      haystack
+    );
+  const saasContext = /\b(saas|software|app|platform|startup|b2b)\b/i.test(haystack);
+  if (saysNoDemo) {
+    rules.push({ label: "no demo video", points: 10 });
+  } else if (saasContext && !hasDemoVideo) {
+    rules.push({ label: "demo video opportunity", points: 4 });
+  }
+
+  const hiringMarketing =
+    /\b(hiring|looking for|need).{0,60}\b(marketing|video|editor|videographer|motion|growth)\b/i.test(
+      haystack
+    ) ||
+    /\b(marketing|video|editor|videographer|motion|growth).{0,60}\b(hiring|looking for|need)\b/i.test(
+      haystack
+    );
+  if (hiringMarketing) {
+    rules.push({ label: "hiring for marketing/video", points: 8 });
+  }
+
+  if (lead.emailVerification?.isDisposable) {
+    rules.push({ label: "disposable email", points: -20 });
+  }
+
+  const roleOnly =
+    lead.email?.trim() &&
+    /^(info|contact|hello|support|sales|admin|team|office|help)@/i.test(
+      lead.email.trim()
+    );
+  if (roleOnly) {
+    rules.push({ label: "generic inbox", points: -6 });
+  }
+
+  if (sizeTier === "large") {
+    rules.push({ label: "very large company", points: -8 });
   }
 
   if (rules.length === 0) {

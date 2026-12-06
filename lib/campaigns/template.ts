@@ -25,16 +25,21 @@ export function renderCampaignTemplate(
   options: {
     senderName?: string;
     unsubscribeUrl?: string;
+    portfolioLink?: string;
   } = {}
 ): string {
   const firstName = extractFirstName(lead.name);
   const company = extractCompanyName(lead);
   const sender = options.senderName?.trim() || "Team";
   const unsubUrl = options.unsubscribeUrl || "#";
+  const product = lead.name?.trim() || company || "your product";
+  const portfolio = options.portfolioLink?.trim() || "[portfolio link]";
 
   return template
     .replace(/\{\{\s*first_name\s*\}\}/gi, firstName)
     .replace(/\{\{\s*company\s*\}\}/gi, company)
+    .replace(/\{\{\s*product\s*\}\}/gi, product)
+    .replace(/\{\{\s*portfolio_link\s*\}\}/gi, portfolio)
     .replace(/\{\{\s*name\s*\}\}/gi, lead.name?.trim() || "there")
     .replace(/\{\{\s*niche\s*\}\}/gi, lead.niche?.trim() || "your industry")
     .replace(/\{\{\s*city\s*\}\}/gi, lead.city?.trim() || "")

@@ -172,6 +172,7 @@ export default function LeadDatabasePage() {
       }),
     onSuccess: (lead) => {
       queryClient.invalidateQueries({ queryKey: ["leads"] });
+      queryClient.invalidateQueries({ queryKey: ["overview"] });
       setImportedLeads((prev) => [lead, ...prev]);
       notify(`Saved "${lead.name}" (Score: ${lead.score})`);
       setName("");
@@ -185,9 +186,14 @@ export default function LeadDatabasePage() {
     mutationFn: () => importLeadsCsv(csvText, csvPlatform),
     onSuccess: (res) => {
       queryClient.invalidateQueries({ queryKey: ["leads"] });
+      queryClient.invalidateQueries({ queryKey: ["overview"] });
       setImportedLeads((prev) => [...res.leads, ...prev]);
+      const limitNote =
+        res.skippedLimitCount && res.skippedLimitCount > 0
+          ? `, ${res.skippedLimitCount} skipped (${res.leadLimit ?? 100}-lead demo limit)`
+          : "";
       notify(
-        `Imported ${res.insertedCount} new leads (${res.updatedCount} duplicates skipped)`
+        `Imported ${res.insertedCount} new leads (${res.updatedCount} duplicates skipped${limitNote})`
       );
       setCsvText("");
     },

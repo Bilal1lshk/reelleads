@@ -5,6 +5,8 @@ export const leadStatusEnum = z.enum([
   "contacted",
   "replied",
   "meeting_booked",
+  "sample_sent",
+  "call_booked",
   "won",
   "lost",
   "not_fit",

@@ -7,6 +7,7 @@ import type {
   LeadPlatform,
   LeadStatus,
   LeadType,
+  LinkedInSearchProgress,
   PendingLead,
   SavedSearch,
   SavedView,
@@ -33,6 +34,7 @@ export interface SearchResponse {
   pendingCount?: number;
   duplicateCount?: number;
   perSource?: Array<{ platform: string; label: string; kept: number }>;
+  duplicatesSkipped?: number;
 }
 
 export interface LeadsPageResponse {
@@ -61,17 +63,66 @@ export async function getHealthStatus(): Promise<HealthResponse> {
 
 export async function searchLeads(
   params: SearchLeadsParams,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  onProgress?: (progress: LinkedInSearchProgress) => void
 ): Promise<SearchResponse> {
+  const { onLinkedInProgress: _callback, requestSignal: _requestSignal, ...body } =
+    params;
   const res = await fetch("/api/search", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(params),
+    body: JSON.stringify({
+      ...body,
+      streamProgress: Boolean(onProgress),
+    }),
     signal,
   });
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
     throw new Error(err.error || "Search failed");
+  }
+  if (res.headers.get("content-type")?.includes("text/event-stream")) {
+    if (!res.body) throw new Error("Search progress stream is unavailable");
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+    let completed: SearchResponse | undefined;
+    const processFrame = (frame: string) => {
+      let eventName = "message";
+      let payload = "";
+      for (const line of frame.split(/\r?\n/)) {
+        if (line.startsWith("event:")) eventName = line.slice(6).trim();
+        if (line.startsWith("data:")) payload += line.slice(5).trim();
+      }
+      if (!payload) return;
+      const data = JSON.parse(payload) as
+        | SearchResponse
+        | LinkedInSearchProgress
+        | { error: string };
+      if (eventName === "progress") {
+        onProgress?.(data as LinkedInSearchProgress);
+      } else if (eventName === "complete") {
+        completed = data as SearchResponse;
+      } else if (eventName === "error") {
+        throw new Error((data as { error: string }).error);
+      }
+    };
+
+    while (true) {
+      const { done, value } = await reader.read();
+      buffer += decoder.decode(value, { stream: !done });
+      let boundaryMatch = /\r?\n\r?\n/.exec(buffer);
+      while (boundaryMatch?.index !== undefined) {
+        const boundary = boundaryMatch.index;
+        processFrame(buffer.slice(0, boundary));
+        buffer = buffer.slice(boundary + boundaryMatch[0].length);
+        boundaryMatch = /\r?\n\r?\n/.exec(buffer);
+      }
+      if (done) break;
+    }
+    if (buffer.trim()) processFrame(buffer);
+    if (!completed) throw new Error("Search ended before returning results");
+    return completed;
   }
   return res.json();
 }
@@ -87,6 +138,8 @@ function buildLeadsQueryString(filters?: LeadFilters): string {
     sp.set("companySize", filters.companySize);
   if (filters?.emailStatus && filters.emailStatus !== "all")
     sp.set("emailStatus", filters.emailStatus);
+  if (filters?.qualificationCategory && filters.qualificationCategory !== "all")
+    sp.set("qualificationCategory", filters.qualificationCategory);
   if (filters?.type && filters.type !== "all") sp.set("type", filters.type);
   if (filters?.platform && filters.platform !== "all")
     sp.set("platform", filters.platform);
@@ -223,7 +276,13 @@ export async function bulkLeadsAction(payload: {
 export async function saveLeadsToCrm(
   leads: Lead[],
   workspaceId?: string
-): Promise<{ insertedCount: number; updatedCount: number }> {
+): Promise<{
+  insertedCount: number;
+  updatedCount: number;
+  skippedLimitCount?: number;
+  limitReached?: boolean;
+  leadLimit?: number | null;
+}> {
   const res = await fetch("/api/leads/save", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -275,6 +334,9 @@ export async function importLeadsCsv(
   totalParsed: number;
   insertedCount: number;
   updatedCount: number;
+  skippedLimitCount?: number;
+  limitReached?: boolean;
+  leadLimit?: number | null;
 }> {
   const res = await fetch("/api/leads/import", {
     method: "POST",
@@ -659,6 +721,9 @@ export async function savePendingLeads(payload: {
   savedCount: number;
   insertedCount: number;
   updatedCount: number;
+  skippedLimitCount?: number;
+  limitReached?: boolean;
+  leadLimit?: number | null;
 }> {
   const res = await fetch("/api/pending/save", {
     method: "POST",
@@ -750,4 +815,69 @@ export async function saveWorkspaceBusinessProfile(
     throw new Error(err.error || "Failed to save business details");
   }
   return res.json();
+}
+
+export interface CreatedDemoAccount {
+  user: {
+    id: string;
+    name: string;
+    email: string;
+    isDemo?: boolean;
+    leadLimit?: number;
+  };
+  password: string;
+  sampleData: { leadsInserted: number; campaignsInserted: number };
+}
+
+export interface DemoAccountSummary {
+  id: string;
+  name: string;
+  email: string;
+  createdAt: string;
+  leadCount: number;
+  leadLimit: number;
+}
+
+export async function listDemoAccounts(): Promise<DemoAccountSummary[]> {
+  const res = await fetch("/api/settings/demo-users", { cache: "no-store" });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error || "Failed to load demo accounts");
+  }
+  const data = (await res.json()) as { demoUsers?: DemoAccountSummary[] };
+  return data.demoUsers ?? [];
+}
+
+export async function deleteDemoAccount(id: string): Promise<void> {
+  const res = await fetch(
+    `/api/settings/demo-users?id=${encodeURIComponent(id)}`,
+    { method: "DELETE" }
+  );
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error || "Failed to delete demo account");
+  }
+}
+
+export async function createDemoAccount(input: {
+  name?: string;
+  email: string;
+  password: string;
+}): Promise<CreatedDemoAccount> {
+  const res = await fetch("/api/settings/demo-users", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(input),
+  });
+  const data = (await res.json().catch(() => ({}))) as
+    | CreatedDemoAccount
+    | { error?: string };
+  if (!res.ok) {
+    throw new Error(
+      "error" in data && data.error
+        ? data.error
+        : "Failed to create demo account"
+    );
+  }
+  return data as CreatedDemoAccount;
 }

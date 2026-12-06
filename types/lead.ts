@@ -10,6 +10,8 @@ export type LeadStatus =
   | "contacted"
   | "replied"
   | "meeting_booked"
+  | "sample_sent"
+  | "call_booked"
   | "won"
   | "lost"
   | "not_fit";
@@ -122,6 +124,14 @@ export type Lead = {
   sourceUrl?: string;
   /** Verbatim excerpt from the source (post title, bio, snippet) so the lead can be verified */
   sourceSnippet?: string;
+  linkedinHeadline?: string;
+  linkedinCompany?: string;
+  linkedinDescription?: string;
+  linkedinDiscoveryQuery?: string;
+  qualificationExplanation?: string;
+  qualificationCategory?: "hot" | "warm" | "cold";
+  serviceOpportunity?: string;
+  outreachAngle?: string;
   /** The exact hiring phrase matched in the source text, e.g. "[Hiring]" or "looking for" */
   hiringSignal?: string;
   budgetSignal?: string;
@@ -141,6 +151,7 @@ export type LeadFilters = {
   keywords?: string;
   companySize?: CompanySizeTier | "all";
   emailStatus?: "all" | "verified" | "risky" | "invalid";
+  qualificationCategory?: "all" | "hot" | "warm" | "cold";
   type?: LeadType | "all";
   platform?: LeadPlatform | "all";
   country?: string;
@@ -176,6 +187,8 @@ export type SearchLeadsParams = {
   /** Comma-separated niches are supported, e.g. "fashion, food, real estate" */
   niche: string;
   keywords?: string;
+  /** Comma-separated keywords to exclude (e.g. "agency, freelancer, enterprise"). */
+  excludeKeywords?: string;
   companySize?: CompanySizeTier | "all";
   minScore?: number;
   clientTypes: LeadType[];
@@ -201,7 +214,33 @@ export type SearchLeadsParams = {
   runIndex?: number;
   /** ISO timestamp; connectors that support freshness filters restrict results to items after this time. */
   sinceIso?: string;
+  targetJobTitles?: string[];
+  targetCities?: string[];
+  searchDepth?: "basic" | "advanced";
+  maxQueries?: number;
+  streamProgress?: boolean;
+  queriesUsed?: number;
+  /** Internal callback used by the search route to stream LinkedIn progress. */
+  onLinkedInProgress?: (progress: LinkedInSearchProgress) => void;
+  /** Internal request signal used to cancel upstream search calls. */
+  requestSignal?: AbortSignal;
+  /** Internal stable ID used while a search campaign is being staged. */
+  searchRunId?: string;
+  requireSaaSMatch?: boolean;
 };
+
+export interface LinkedInSearchProgress {
+  status: "pending" | "running" | "completed" | "failed" | "cancelled";
+  totalQueries: number;
+  queriesCompleted: number;
+  queryUsage: number;
+  leadsDiscovered: number;
+  duplicateLeadsRemoved: number;
+  qualifiedLeads: number;
+  currentQuery?: string;
+  leads?: Lead[];
+  message?: string;
+}
 
 export type SourceStat = {
   platform: LeadPlatform;
@@ -229,6 +268,11 @@ export type SearchRun = {
   duplicatesSkipped?: number;
   warnings: string[];
   sourceStats?: SourceStat[];
+  targetJobTitles?: string[];
+  targetCities?: string[];
+  searchDepth?: "basic" | "advanced";
+  queriesUsed?: number;
+  requestedJobTitles?: string[];
   createdAt: string;
   pendingCount?: number;
   savedCount?: number;
@@ -327,6 +371,9 @@ export interface UserAccount {
   email: string;
   name: string;
   company?: string;
+  role?: "owner" | "demo";
+  isDemo?: boolean;
+  leadLimit?: number;
   passwordHash: string;
   createdAt: string;
   updatedAt: string;

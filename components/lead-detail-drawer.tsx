@@ -135,6 +135,7 @@ export function LeadDetailDrawer() {
       setDuplicateConflict(null);
       queryClient.setQueryData(["lead", updated.id], updated);
       queryClient.invalidateQueries({ queryKey: ["leads"] });
+      queryClient.invalidateQueries({ queryKey: ["overview"] });
       notify("Saved");
     },
     onError: (err, patch, context) => {
@@ -228,6 +229,7 @@ export function LeadDetailDrawer() {
     mutationFn: () => deleteLead(activeLeadId!),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["leads"] });
+      queryClient.invalidateQueries({ queryKey: ["overview"] });
       notify("Lead deleted");
       dialogRef.current?.close();
     },

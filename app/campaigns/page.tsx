@@ -60,12 +60,20 @@ interface CampaignsSummaryResponse {
   suppressionCount: number;
 }
 
-function previewRender(template: string, lead: Lead, senderName: string): string {
+function previewRender(
+  template: string,
+  lead: Lead,
+  senderName: string,
+  portfolioLink?: string
+): string {
   const firstName = extractFirstName(lead.name);
   const company = extractCompanyName(lead);
+  const product = lead.name || company || "your product";
   return template
     .replace(/\{\{\s*first_name\s*\}\}/gi, firstName)
     .replace(/\{\{\s*company\s*\}\}/gi, company)
+    .replace(/\{\{\s*product\s*\}\}/gi, product)
+    .replace(/\{\{\s*portfolio_link\s*\}\}/gi, portfolioLink?.trim() || "[portfolio link]")
     .replace(/\{\{\s*name\s*\}\}/gi, lead.name || "there")
     .replace(/\{\{\s*niche\s*\}\}/gi, lead.niche || "your industry")
     .replace(/\{\{\s*city\s*\}\}/gi, lead.city || "")
@@ -100,27 +108,28 @@ export default function CampaignsPage() {
   const [testSuccess, setTestSuccess] = React.useState<string | null>(null);
 
   // Composer state
-  const [campaignName, setCampaignName] = React.useState("Q4 Client Outreach");
+  const [campaignName, setCampaignName] = React.useState("SaaS founder outreach");
   const [statusFilter, setStatusFilter] = React.useState<LeadStatus | "all">("new");
   const [minScore, setMinScore] = React.useState<number>(0);
+  const [portfolioLink, setPortfolioLink] = React.useState("");
   const [subject, setSubject] = React.useState(
-    "Quick idea for {{company}}"
+    "Quick idea for {{product}}"
   );
   const [useAiPitch, setUseAiPitch] = React.useState(false);
   const [bodyTemplate, setBodyTemplate] = React.useState(
-    "Hi {{first_name}},\n\nI came across {{company}} in {{niche}} and noticed an opportunity to help grow your pipeline.\n\nWould you be open to a quick 10-minute chat this week?\n\nBest,\n{{sender}}"
+    "Hi {{first_name}},\n\nI noticed {{product}} and had one specific idea for making the product easier to understand on your page.\n\nIf helpful, I can put together a short sample for {{product}} (message-driven demo/explainer style). Want me to send a quick concept?\n\nBest,\n{{sender}}"
   );
   const [delaySeconds, setDelaySeconds] = React.useState<number>(5);
   const [dailyCap, setDailyCap] = React.useState<number>(50);
   const [enableDay3, setEnableDay3] = React.useState(true);
-  const [day3Subject, setDay3Subject] = React.useState("Re: Quick idea for {{company}}");
+  const [day3Subject, setDay3Subject] = React.useState("Sample for {{product}}");
   const [day3Body, setDay3Body] = React.useState(
-    "Hi {{first_name}},\n\nJust bumping this in case it slipped past your inbox. Happy to share a quick sample tailored for {{company}}.\n\nBest,\n{{sender}}"
+    "Hi {{first_name}},\n\nSharing a quick sample here: {{portfolio_link}}\n\nIf you want, I can tailor a short sample specifically for {{product}}.\n\nBest,\n{{sender}}"
   );
   const [enableDay7, setEnableDay7] = React.useState(true);
-  const [day7Subject, setDay7Subject] = React.useState("Closing the loop — {{company}}");
+  const [day7Subject, setDay7Subject] = React.useState("Closing the loop — {{product}}");
   const [day7Body, setDay7Body] = React.useState(
-    "Hi {{first_name}},\n\nLast note from me — if now isn't the right time for {{company}}, no worries at all. Otherwise happy to connect anytime.\n\nBest,\n{{sender}}"
+    "Hi {{first_name}},\n\nLast note from me — if now isn't the right time for {{product}}, no worries at all. If it is, I can send a short sample idea.\n\nBest,\n{{sender}}"
   );
   const [excludedIds, setExcludedIds] = React.useState<Set<string>>(new Set());
   const [previewId, setPreviewId] = React.useState<string | null>(null);
@@ -983,7 +992,7 @@ export default function CampaignsPage() {
                   Subject
                 </label>
                 <div className="flex flex-wrap gap-1 text-[11px]">
-                  {["{{first_name}}", "{{company}}", "{{niche}}", "{{city}}"].map(
+                  {["{{first_name}}", "{{company}}", "{{product}}", "{{niche}}"].map(
                     (tok) => (
                       <button
                         key={tok}
@@ -1014,15 +1023,27 @@ export default function CampaignsPage() {
                 Prefer each lead&apos;s personalized AI email/pitch when available
               </label>
 
+              <div className="space-y-1.5">
+                <label className="block text-[11px] font-medium text-muted-foreground">
+                  Portfolio / sample link (used in Day 3)
+                </label>
+                <Input
+                  value={portfolioLink}
+                  onChange={(e) => setPortfolioLink(e.target.value)}
+                  placeholder="https://your-portfolio-link.com"
+                  className="h-8 text-xs"
+                />
+              </div>
+
               <Textarea
-                rows={5}
+                rows={6}
                 value={bodyTemplate}
                 onChange={(e) => setBodyTemplate(e.target.value)}
-                placeholder="Write email body with {{first_name}}, {{company}}, {{unsubscribe_url}}..."
+                placeholder="Day 0 email. Use {{first_name}}, {{company}}, {{product}}, {{portfolio_link}}..."
                 className="text-xs"
               />
               <p className="text-[11px] text-muted-foreground">
-                An unsubscribe link and open-tracking pixel are automatically included if not manually placed with <code>{"{{unsubscribe_url}}"}</code>.
+                Day 0 should include one specific observation and a low-friction offer. An unsubscribe link is added automatically if not placed with <code>{"{{unsubscribe_url}}"}</code>.
               </p>
             </div>
 
@@ -1238,7 +1259,8 @@ export default function CampaignsPage() {
                   {previewRender(
                     subject,
                     previewLead,
-                    smtpStatus?.fromName || "Your Name"
+                    smtpStatus?.fromName || "Your Name",
+                    portfolioLink
                   )}
                 </p>
                 <p className="whitespace-pre-wrap text-muted-foreground">
@@ -1249,7 +1271,8 @@ export default function CampaignsPage() {
                           bodyTemplate
                       : bodyTemplate,
                     previewLead,
-                    smtpStatus?.fromName || "Your Name"
+                    smtpStatus?.fromName || "Your Name",
+                    portfolioLink
                   )}
                 </p>
               </div>

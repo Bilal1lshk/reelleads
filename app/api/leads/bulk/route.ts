@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth";
 import { getLeadsCollection, isMongoConfigured } from "@/lib/mongodb";
 import { bulkLeadsSchema } from "@/lib/validation";
+import { invalidateOverviewCache } from "@/lib/workspace-limits";
 
 export async function POST(req: NextRequest) {
   const auth = await requireAuth();
@@ -31,6 +32,7 @@ export async function POST(req: NextRequest) {
 
     if (action === "delete") {
       const res = await col.deleteMany({ id: { $in: ids }, workspaceId });
+      invalidateOverviewCache(workspaceId);
       return NextResponse.json({ affected: res.deletedCount });
     }
 
@@ -56,6 +58,7 @@ export async function POST(req: NextRequest) {
           },
         }
       );
+      invalidateOverviewCache(workspaceId);
       return NextResponse.json({ affected: res.modifiedCount });
     }
 
@@ -90,6 +93,7 @@ export async function POST(req: NextRequest) {
           },
         }
       );
+      invalidateOverviewCache(workspaceId);
       return NextResponse.json({ affected: res.modifiedCount });
     }
 

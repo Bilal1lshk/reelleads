@@ -11,6 +11,10 @@ import {
 } from "@/lib/mongodb";
 import { stagePendingLeads } from "@/lib/pending";
 import { stripPersonalNames } from "@/lib/utils";
+import {
+  filterLeadsWithinWorkspaceQuota,
+  invalidateOverviewCache,
+} from "@/lib/workspace-limits";
 import type {
   AutopilotRun,
   AutopilotRunSourceStat,
@@ -135,19 +139,25 @@ export async function runSavedSearch(
     const shouldQueueReview =
       FEATURE_REVIEW_BEFORE_SAVE && Boolean(wsSettings?.reviewAutopilotLeads);
 
-    if (shouldQueueReview && qualified.length > 0) {
+    const quotaFiltered = await filterLeadsWithinWorkspaceQuota(
+      saved.workspaceId,
+      qualified
+    );
+    const allowedQualified = quotaFiltered.allowedLeads;
+
+    if (shouldQueueReview && allowedQualified.length > 0) {
       const staged = await stagePendingLeads({
-        leads: qualified.map((l) => ({ ...l, autopilotRunId: runId })),
+        leads: allowedQualified.map((l) => ({ ...l, autopilotRunId: runId })),
         workspaceId: saved.workspaceId,
         searchRunId: searchRes.searchRunId,
         sourceStats: searchRes.sourceStats,
       });
       duplicatesSkipped += staged.duplicateCount;
     } else {
-      for (const lead of qualified) {
+      for (const lead of allowedQualified) {
         const dedupeKey = buildDedupeKey(lead);
         const existing = await leadsCol.findOne(
-          { $or: [{ dedupeKey }, { id: lead.id }] },
+          { workspaceId: saved.workspaceId, $or: [{ dedupeKey }, { id: lead.id }] },
           { projection: { id: 1 } }
         );
 
@@ -155,7 +165,7 @@ export async function runSavedSearch(
           duplicatesSkipped += 1;
           // Safe update: only refresh lastSeenAt, never overwrite status, notes, or tags
           await leadsCol.updateOne(
-            { id: existing.id },
+            { id: existing.id, workspaceId: saved.workspaceId },
             { $set: { lastSeenAt: freshAt } }
           );
           continue;
@@ -182,6 +192,9 @@ export async function runSavedSearch(
 
         await leadsCol.insertOne(toInsert);
         newLeads.push(toInsert);
+      }
+      if (newLeads.length > 0) {
+        invalidateOverviewCache(saved.workspaceId);
       }
     }
 

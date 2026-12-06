@@ -1,4 +1,5 @@
 import { Collection, Db, MongoClient } from "mongodb";
+import { normalizeLinkedInProfileUrl } from "@/lib/connectors/linkedin-search-utils";
 import type {
   AutopilotRun,
   Campaign,
@@ -229,6 +230,14 @@ export async function getSuppressionCollection(): Promise<Collection<Suppression
 }
 
 export function buildDedupeKey(lead: Partial<Lead>): string {
+  const linkedinUrl =
+    lead.sourcePlatform === "linkedin" ||
+    /linkedin\.com\/in\//i.test(lead.sourceUrl || "")
+      ? normalizeLinkedInProfileUrl(lead.sourceUrl)
+      : undefined;
+  if (linkedinUrl) {
+    return `linkedin:${linkedinUrl}`;
+  }
   if (lead.email?.trim()) {
     return `email:${lead.email.trim().toLowerCase()}`;
   }

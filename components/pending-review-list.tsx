@@ -123,7 +123,11 @@ export function PendingReviewList({
       queryClient.invalidateQueries({ queryKey: ["leads"] });
       queryClient.invalidateQueries({ queryKey: ["overview"] });
       onClose?.();
-      notify(`Saved ${res.savedCount} leads to CRM`, "success", {
+      const limitNote =
+        res.skippedLimitCount && res.skippedLimitCount > 0
+          ? ` (${res.skippedLimitCount} skipped — ${res.leadLimit ?? 100}-lead demo limit)`
+          : "";
+      notify(`Saved ${res.savedCount} leads to CRM${limitNote}`, "success", {
         label: "View leads",
         onClick: () => {
           applyFilters({

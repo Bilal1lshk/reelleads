@@ -1,5 +1,10 @@
 import { getDb, isMongoConfigured } from "@/lib/mongodb";
-import type { Lead, LeadPlatform, SearchLeadsParams } from "@/types/lead";
+import type {
+  Lead,
+  LeadPlatform,
+  LinkedInSearchProgress,
+  SearchLeadsParams,
+} from "@/types/lead";
 
 export const SOURCE_TIMEOUT_MS = 25_000;
 
@@ -13,6 +18,7 @@ export type SourceResult = { leads: Lead[]; warning?: string };
 export type SourceContext = {
   signal: AbortSignal;
   partial: Lead[];
+  onLinkedInProgress?: (progress: LinkedInSearchProgress) => void;
 };
 
 export type Connector = (params: SearchLeadsParams, ctx: SourceContext) => Promise<SourceResult>;
@@ -44,10 +50,21 @@ export const SOURCE_LABELS: Record<LeadPlatform, string> = {
 export async function runSourceWithTimeout(
   label: string,
   connector: (ctx: SourceContext) => Promise<SourceResult>,
-  timeoutMs = SOURCE_TIMEOUT_MS
+  timeoutMs = SOURCE_TIMEOUT_MS,
+  options?: {
+    signal?: AbortSignal;
+    onLinkedInProgress?: (progress: LinkedInSearchProgress) => void;
+  }
 ): Promise<SourceResult & { timedOut: boolean }> {
   const controller = new AbortController();
-  const ctx: SourceContext = { signal: controller.signal, partial: [] };
+  const ctx: SourceContext = {
+    signal: controller.signal,
+    partial: [],
+    onLinkedInProgress: options?.onLinkedInProgress,
+  };
+  const abortFromParent = () => controller.abort(options?.signal?.reason);
+  options?.signal?.addEventListener("abort", abortFromParent, { once: true });
+  if (options?.signal?.aborted) abortFromParent();
   let timer: ReturnType<typeof setTimeout> | undefined;
 
   const timeout = new Promise<"timeout">((resolve) => {
@@ -73,6 +90,7 @@ export async function runSourceWithTimeout(
     };
   } finally {
     if (timer) clearTimeout(timer);
+    options?.signal?.removeEventListener("abort", abortFromParent);
   }
 }
 

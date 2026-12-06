@@ -71,6 +71,7 @@ export function AddLeadModal({
           }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["leads"] });
+      queryClient.invalidateQueries({ queryKey: ["overview"] });
       notify("Lead added");
       setName("");
       setPastedText("");

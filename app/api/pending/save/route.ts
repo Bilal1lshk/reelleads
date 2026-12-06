@@ -9,6 +9,10 @@ import {
   getSearchRunsCollection,
   isMongoConfigured,
 } from "@/lib/mongodb";
+import {
+  buildDemoLimitErrorMessage,
+  filterLeadsWithinWorkspaceQuota,
+} from "@/lib/workspace-limits";
 
 const savePendingSchema = z.object({
   ids: z.union([z.literal("all"), z.array(z.string().trim().min(1))]),
@@ -89,12 +93,30 @@ export async function POST(req: NextRequest) {
       freshAt: nowIso,
     }));
 
-    // Reuse existing importer/saveLeadsToCrm (preserves status, notes, tags, dedupe)
-    const saved = await saveLeadsToCrm(leadsToSave, workspaceId);
+    const { allowedLeads, skippedLimitCount, quota } =
+      await filterLeadsWithinWorkspaceQuota(workspaceId, leadsToSave);
 
-    // Delete from pending_leads so clicking twice is idempotent
+    if (allowedLeads.length === 0) {
+      return NextResponse.json(
+        {
+          error: buildDemoLimitErrorMessage(quota.leadLimit ?? undefined),
+          limitReached: true,
+          leadLimit: quota.leadLimit,
+          currentCount: quota.currentCount,
+        },
+        { status: 403 }
+      );
+    }
+
+    const allowedLeadIdSet = new Set(allowedLeads.map((l) => l.id));
+    const allowedDocs = docs.filter((d) => allowedLeadIdSet.has(d.lead.id));
+
+    // Reuse existing importer/saveLeadsToCrm (preserves status, notes, tags, dedupe)
+    const saved = await saveLeadsToCrm(allowedLeads, workspaceId);
+
+    // Delete only saved docs from pending_leads so unsaved ones remain reviewable if space is freed
     await pendingCol.deleteMany({
-      id: { $in: docs.map((d) => d.id) },
+      id: { $in: allowedDocs.map((d) => d.id) },
     });
 
     if (searchRunId) {
@@ -102,22 +124,25 @@ export async function POST(req: NextRequest) {
         .updateOne(
           { id: searchRunId },
           {
-            $inc: { savedCount: docs.length },
+            $inc: { savedCount: allowedDocs.length },
             $set: { reviewedAt: nowIso },
           }
         )
         .catch(() => {});
     }
 
-    if (FEATURE_HOOKS && leadsToSave.length > 0) {
-      void generateHooksForTopLeadsInBackground(leadsToSave);
+    if (FEATURE_HOOKS && allowedLeads.length > 0) {
+      void generateHooksForTopLeadsInBackground(allowedLeads);
     }
 
     return NextResponse.json({
       ok: true,
-      savedCount: docs.length,
+      savedCount: allowedDocs.length,
       insertedCount: saved.insertedCount,
       updatedCount: saved.updatedCount,
+      skippedLimitCount,
+      limitReached: skippedLimitCount > 0,
+      leadLimit: quota.leadLimit,
     });
   } catch (err) {
     return NextResponse.json(

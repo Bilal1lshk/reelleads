@@ -102,7 +102,6 @@ const SETTINGS_NAV_ITEM: NavItem = {
 
 const PUBLIC_SHELL_PATHS = new Set([
   "/login",
-  "/signup",
   "/forgot-password",
   "/reset-password",
   "/unsubscribe",
@@ -124,11 +123,24 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   } = useLeadsStore();
 
   const { data: meData } = useQuery<{
-    user: { id: string; email: string; name: string; company?: string } | null;
+    user: {
+      id: string;
+      email: string;
+      name: string;
+      company?: string;
+      isOwner?: boolean;
+      isDemo?: boolean;
+      leadLimit?: number | null;
+    } | null;
   }>({
     queryKey: ["auth-me"],
     queryFn: async () => {
       const res = await fetch("/api/auth/me", { cache: "no-store" });
+      if (res.status === 401) {
+        await fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
+        router.push("/login");
+        return { user: null };
+      }
       if (!res.ok) return { user: null };
       return res.json();
     },
@@ -435,6 +447,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </form>
 
           <div className="flex shrink-0 items-center gap-1.5">
+            {currentUser?.isDemo && (
+              <span
+                title="Demo workspace lead quota"
+                className={cn(
+                  "hidden sm:inline-flex items-center rounded-md border px-2 py-1 text-[11px] font-medium tabular-nums",
+                  leadsTotalCount >= (currentUser.leadLimit ?? 100)
+                    ? "border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-300"
+                    : "border-border bg-muted/60 text-muted-foreground"
+                )}
+              >
+                Demo: {leadsTotalCount} / {currentUser.leadLimit ?? 100} leads
+              </span>
+            )}
             {pendingCount > 0 && (
               <Button
                 variant="outline"
