@@ -1,4 +1,5 @@
 import { FREE_EMAIL_DOMAINS } from "@/lib/quality/email-verify";
+import { normalizeLinkedInProfileUrl } from "@/lib/connectors/linkedin-search-utils";
 import type { Lead } from "@/types/lead";
 
 const LEGAL_SUFFIX_RE =
@@ -33,6 +34,7 @@ export function extractDedupeSignals(lead: Partial<Lead>): {
   normalizedName?: string;
   instagram?: string;
   sourceUrl?: string;
+  linkedinUrl?: string;
 } {
   const email = lead.email?.trim().toLowerCase() || undefined;
   const domain =
@@ -48,8 +50,13 @@ export function extractDedupeSignals(lead: Partial<Lead>): {
     .replace(/^https?:\/\/(www\.)?instagram\.com\//, "")
     .replace(/\/+$/, "") || undefined;
   const sourceUrl = lead.sourceUrl?.trim().toLowerCase() || undefined;
+  const linkedinUrl =
+    lead.sourcePlatform === "linkedin" ||
+    /linkedin\.com\/in\//i.test(lead.sourceUrl || "")
+      ? normalizeLinkedInProfileUrl(lead.sourceUrl)
+      : undefined;
 
-  return { email, domain, normalizedName, instagram, sourceUrl };
+  return { email, domain, normalizedName, instagram, sourceUrl, linkedinUrl };
 }
 
 /**
@@ -63,6 +70,7 @@ export function deduplicateLeads(leads: Lead[]): {
   const seenEmails = new Set<string>();
   const seenDomains = new Set<string>();
   const seenNames = new Set<string>();
+  const seenLinkedIn = new Set<string>();
   const unique: Lead[] = [];
   let removedCount = 0;
 
@@ -74,7 +82,8 @@ export function deduplicateLeads(leads: Lead[]): {
     const isDup =
       (signals.email && seenEmails.has(signals.email)) ||
       (signals.domain && seenDomains.has(signals.domain)) ||
-      (signals.normalizedName && seenNames.has(signals.normalizedName));
+      (signals.normalizedName && seenNames.has(signals.normalizedName)) ||
+      (signals.linkedinUrl && seenLinkedIn.has(signals.linkedinUrl));
 
     if (isDup) {
       removedCount++;
@@ -84,6 +93,7 @@ export function deduplicateLeads(leads: Lead[]): {
     if (signals.email) seenEmails.add(signals.email);
     if (signals.domain) seenDomains.add(signals.domain);
     if (signals.normalizedName) seenNames.add(signals.normalizedName);
+    if (signals.linkedinUrl) seenLinkedIn.add(signals.linkedinUrl);
     unique.push(lead);
   }
 

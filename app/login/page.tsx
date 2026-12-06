@@ -121,12 +121,6 @@ function LoginFormInner() {
         </Button>
       </form>
 
-      <p className="text-center text-[12px] text-muted-foreground">
-        Don&apos;t have an account?{" "}
-        <Link href="/signup" className="font-medium text-brand hover:underline">
-          Create account
-        </Link>
-      </p>
     </AuthShell>
   );
 }

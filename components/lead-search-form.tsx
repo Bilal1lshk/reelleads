@@ -19,6 +19,7 @@ import {
 import {
   createSavedSearch,
   getHealthStatus,
+  getOverview,
   getWorkspaceBusinessProfile,
   saveLeadsToCrm,
   searchLeads,
@@ -33,7 +34,13 @@ import {
 import { EUROPE_COUNTRIES, SELECTABLE_COUNTRIES } from "@/lib/countries";
 import { useLeadsStore } from "@/lib/store";
 import { cn, LEAD_TYPE_LABELS, PLATFORM_LABELS } from "@/lib/utils";
-import type { CompanySizeTier, Lead, LeadPlatform, LeadType } from "@/types/lead";
+import type {
+  CompanySizeTier,
+  Lead,
+  LeadPlatform,
+  LeadType,
+  LinkedInSearchProgress,
+} from "@/types/lead";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { OptionChip } from "@/components/ui/option-chip";
@@ -65,6 +72,21 @@ const NICHE_SUGGESTIONS = [
   "Podcasts",
   "Tech",
   "SaaS",
+  "Animation software",
+  "Video production",
+  "Motion design",
+  "Explainer videos",
+];
+
+const JOB_TITLE_SUGGESTIONS = [
+  "Founder",
+  "Co-Founder",
+  "CEO",
+  "Owner",
+  "Head of Marketing",
+  "Head of Growth",
+  "Product Marketing Manager",
+  "CTO",
 ];
 
 const CLIENT_TYPE_OPTIONS: {
@@ -104,20 +126,30 @@ const PLATFORM_OPTIONS: {
   label: string;
 }[] = [
   { value: "exa", label: "AI Agents" },
-  { value: "linkedin", label: "LinkedIn" },
+  { value: "linkedin", label: "LinkedIn (Tavily)" },
+  { value: "x", label: "X / Twitter (Tavily)" },
   { value: "youtube", label: "YouTube" },
   { value: "instagram", label: "Instagram" },
-  { value: "reddit", label: "Reddit" },
   { value: "tavily", label: "Browser Search" },
 ];
 
-type SourcePresetMode = "recommended" | "local_business" | "hiring" | "custom";
+type SourcePresetMode =
+  | "recommended"
+  | "local_business"
+  | "hiring"
+  | "saas_founders"
+  | "custom";
 
 const SOURCE_PRESET_OPTIONS: PresetCardOption<SourcePresetMode>[] = [
   {
     value: "recommended",
     title: "Recommended",
     description: "Runs all ready sources automatically.",
+  },
+  {
+    value: "saas_founders",
+    title: "SaaS founders",
+    description: "LinkedIn + X + AI Agents + YouTube + Browser Search.",
   },
   {
     value: "local_business",
@@ -127,7 +159,7 @@ const SOURCE_PRESET_OPTIONS: PresetCardOption<SourcePresetMode>[] = [
   {
     value: "hiring",
     title: "Hiring posts only",
-    description: "Reddit, LinkedIn, and AI Agents.",
+    description: "LinkedIn + AI Agents + Browser Search.",
   },
   {
     value: "custom",
@@ -137,7 +169,14 @@ const SOURCE_PRESET_OPTIONS: PresetCardOption<SourcePresetMode>[] = [
 ];
 
 const LOCAL_BUSINESS_PLATFORMS: LeadPlatform[] = ["tavily"];
-const HIRING_PLATFORMS: LeadPlatform[] = ["reddit", "linkedin", "exa"];
+const HIRING_PLATFORMS: LeadPlatform[] = ["linkedin", "exa", "tavily"];
+const SAAS_FOUNDER_PLATFORMS: LeadPlatform[] = [
+  "linkedin",
+  "x",
+  "exa",
+  "youtube",
+  "tavily",
+];
 
 const LEAD_COUNT_OPTIONS: { value: 10 | 25 | 50 | 100; label: string }[] = [
   { value: 10, label: "10" },
@@ -173,8 +212,41 @@ interface SavedSearchState {
   countries: string[];
   excludedCountries: string[];
   city: string;
+  targetJobTitles?: string[];
+  targetCities?: string[];
+  keywords?: string;
+  excludeKeywords?: string;
+  companySize?: CompanySizeTier | "all";
+  minScore?: number;
+  searchDepth?: "basic" | "advanced";
+  maxQueries?: number;
   count: 10 | 25 | 50 | 100;
 }
+
+const SAAS_VIDEO_PRESET: SavedSearchState = {
+  niches: ["SaaS", "B2B SaaS", "AI SaaS", "Developer tools SaaS"],
+  clientTypes: ["local_brand", "agency", "creator", "coach", "youtuber"],
+  sourceMode: "saas_founders",
+  customPlatforms: ["linkedin", "x", "exa", "youtube", "tavily"],
+  countries: [],
+  excludedCountries: [],
+  city: "",
+  targetJobTitles: [
+    "Founder",
+    "Co-Founder",
+    "CEO",
+    "Head of Marketing",
+    "Product Marketing Manager",
+  ],
+  targetCities: [],
+  keywords:
+    "SaaS, software platform, product demo, explainer video, animation, motion design, product launch, developer tools",
+  excludeKeywords:
+    "video agency, video production agency, freelance video editor, video editing service, motion design agency, enterprise, fortune 500",
+  companySize: "all",
+  minScore: 70,
+  count: 50,
+};
 
 type SourceProgressState = "waiting" | "searching" | "done" | "warning";
 
@@ -242,6 +314,32 @@ export function LeadSearchForm() {
     staleTime: 60_000,
   });
 
+  const { data: authMeData } = useQuery<{
+    user: { isDemo?: boolean; leadLimit?: number | null } | null;
+  }>({
+    queryKey: ["auth-me"],
+    queryFn: async () => {
+      const res = await fetch("/api/auth/me", { cache: "no-store" });
+      if (!res.ok) return { user: null };
+      return res.json();
+    },
+    staleTime: 60_000,
+    retry: false,
+  });
+
+  const { data: overviewData } = useQuery({
+    queryKey: ["overview", workspaceId],
+    queryFn: () => getOverview(workspaceId),
+    staleTime: 30_000,
+  });
+
+  const isDemoUser = Boolean(authMeData?.user?.isDemo);
+  const demoLeadLimit = authMeData?.user?.leadLimit ?? 100;
+  const currentLeadCount = overviewData?.stats?.total ?? 0;
+  const demoRemaining = isDemoUser
+    ? Math.max(0, demoLeadLimit - currentLeadCount)
+    : null;
+
   const businessProfileQuery = useQuery({
     queryKey: ["business-profile", workspaceId],
     queryFn: getWorkspaceBusinessProfile,
@@ -262,7 +360,7 @@ export function LeadSearchForm() {
     "linkedin",
     "youtube",
     "instagram",
-    "reddit",
+    "tavily",
   ]);
   const [countries, setCountries] = React.useState<string[]>([]);
   const [prevCountriesUndo, setPrevCountriesUndo] = React.useState<
@@ -273,10 +371,16 @@ export function LeadSearchForm() {
   );
   const [showExcludes, setShowExcludes] = React.useState(false);
   const [city, setCity] = React.useState<string>("");
+  const [targetJobTitles, setTargetJobTitles] = React.useState<string[]>([]);
+  const [targetCities, setTargetCities] = React.useState<string[]>([]);
   const [keywords, setKeywords] = React.useState<string>("");
+  const [excludeKeywords, setExcludeKeywords] = React.useState<string>("");
   const [companySize, setCompanySize] = React.useState<CompanySizeTier | "all">("all");
   const [minScore, setMinScore] = React.useState<number>(0);
   const [count, setCount] = React.useState<10 | 25 | 50 | 100>(50);
+  const [searchDepth, setSearchDepth] =
+    React.useState<"basic" | "advanced">("advanced");
+  const [maxQueries, setMaxQueries] = React.useState(12);
 
   const [countriesOpen, setCountriesOpen] = React.useState(false);
   const [excludedOpen, setExcludedOpen] = React.useState(false);
@@ -310,6 +414,8 @@ export function LeadSearchForm() {
   const [savingId, setSavingId] = React.useState<string | null>(null);
   const [savingAll, setSavingAll] = React.useState(false);
   const [searchError, setSearchError] = React.useState<string | null>(null);
+  const [linkedinProgress, setLinkedInProgress] =
+    React.useState<LinkedInSearchProgress | null>(null);
   const abortRef = React.useRef<AbortController | null>(null);
 
   React.useEffect(() => {
@@ -319,7 +425,9 @@ export function LeadSearchForm() {
         const parsed = JSON.parse(raw) as SavedSearchState;
         if (Array.isArray(parsed.niches)) setLastSavedSearch(parsed);
       }
-      const presetRaw = localStorage.getItem(SAVED_PRESET_KEY);
+      const workspaceKey = `${SAVED_PRESET_KEY}:${workspaceId || "default"}`;
+      const presetRaw =
+        localStorage.getItem(workspaceKey) || localStorage.getItem(SAVED_PRESET_KEY);
       if (presetRaw) {
         const preset = JSON.parse(presetRaw) as SavedSearchState;
         if (Array.isArray(preset.niches) && preset.niches.length > 0) {
@@ -333,6 +441,18 @@ export function LeadSearchForm() {
           if (Array.isArray(preset.excludedCountries))
             setExcludedCountries(preset.excludedCountries);
           if (typeof preset.city === "string") setCity(preset.city);
+          if (Array.isArray(preset.targetJobTitles))
+            setTargetJobTitles(preset.targetJobTitles);
+          if (Array.isArray(preset.targetCities))
+            setTargetCities(preset.targetCities);
+          if (typeof preset.keywords === "string") setKeywords(preset.keywords);
+          if (typeof preset.excludeKeywords === "string")
+            setExcludeKeywords(preset.excludeKeywords);
+          if (preset.companySize) setCompanySize(preset.companySize);
+          if (typeof preset.minScore === "number") setMinScore(preset.minScore);
+          if (preset.searchDepth) setSearchDepth(preset.searchDepth);
+          if (typeof preset.maxQueries === "number")
+            setMaxQueries(preset.maxQueries);
           if (preset.count) setCount(preset.count);
         }
       }
@@ -341,7 +461,7 @@ export function LeadSearchForm() {
     } finally {
       setSearchPreferencesLoaded(true);
     }
-  }, []);
+  }, [workspaceId]);
 
   React.useEffect(() => {
     const businessProfile =
@@ -359,6 +479,7 @@ export function LeadSearchForm() {
     if (!savedPresetAvailableRef.current) {
       setNiches(businessProfile.niches);
       setClientTypes(businessProfile.clientTypes);
+      setTargetJobTitles(["Founder", "CEO", "Head of Marketing"]);
     }
   }, [
     businessProfileData,
@@ -409,6 +530,9 @@ export function LeadSearchForm() {
     if (sourceMode === "hiring") {
       return HIRING_PLATFORMS.filter((p) => isSourceConfigured(p));
     }
+    if (sourceMode === "saas_founders") {
+      return SAAS_FOUNDER_PLATFORMS.filter((p) => isSourceConfigured(p));
+    }
     return customPlatforms.filter((p) => isSourceConfigured(p));
   }, [customPlatforms, isSourceConfigured, readyPlatforms, sourceMode]);
 
@@ -442,6 +566,8 @@ export function LeadSearchForm() {
     }
   };
 
+  const presetStorageKey = `${SAVED_PRESET_KEY}:${workspaceId || "default"}`;
+
   const buildCurrentState = (): SavedSearchState => ({
     niches,
     clientTypes,
@@ -450,6 +576,14 @@ export function LeadSearchForm() {
     countries,
     excludedCountries,
     city,
+    targetJobTitles,
+    targetCities,
+    keywords,
+    excludeKeywords,
+    companySize,
+    minScore,
+    searchDepth,
+    maxQueries,
     count,
   });
 
@@ -461,6 +595,14 @@ export function LeadSearchForm() {
     setCountries(s.countries);
     setExcludedCountries(s.excludedCountries);
     setCity(s.city);
+    setTargetJobTitles(s.targetJobTitles ?? []);
+    setTargetCities(s.targetCities ?? []);
+    setKeywords(s.keywords ?? "");
+    setExcludeKeywords(s.excludeKeywords ?? "");
+    setCompanySize(s.companySize ?? "all");
+    setMinScore(typeof s.minScore === "number" ? s.minScore : 0);
+    setSearchDepth(s.searchDepth ?? "advanced");
+    setMaxQueries(s.maxQueries ?? 12);
     setCount(s.count);
     setPrevCountriesUndo(null);
   };
@@ -469,10 +611,18 @@ export function LeadSearchForm() {
     setNiches([]);
     setClientTypes([]);
     setSourceMode("recommended");
-    setCustomPlatforms(["exa", "linkedin", "youtube", "instagram", "reddit"]);
+    setCustomPlatforms(["exa", "linkedin", "youtube", "instagram", "tavily"]);
     setCountries([]);
     setExcludedCountries([]);
     setCity("");
+    setTargetJobTitles([]);
+    setTargetCities([]);
+    setKeywords("");
+    setExcludeKeywords("");
+    setCompanySize("all");
+    setMinScore(0);
+    setSearchDepth("advanced");
+    setMaxQueries(12);
     setCount(50);
     setPrevCountriesUndo(null);
     setLastResult(null);
@@ -483,20 +633,25 @@ export function LeadSearchForm() {
   const handleSaveAsPreset = () => {
     try {
       const snapshot = buildCurrentState();
-      localStorage.setItem(SAVED_PRESET_KEY, JSON.stringify(snapshot));
-      notify("Saved as default preset");
+      localStorage.setItem(presetStorageKey, JSON.stringify(snapshot));
+      notify("Saved as default preset for this workspace");
     } catch {
       notify("Could not save preset", "error");
     }
   };
 
+  const applySaasVideoPreset = () => {
+    applySavedState(SAAS_VIDEO_PRESET);
+    notify("SaaS founders preset applied — you can edit any filter");
+  };
+
   const disabledReason = React.useMemo(() => {
     if (niches.length === 0) return "Add at least one niche";
     if (clientTypes.length === 0) return "Select at least one client type";
-    if (countries.length === 0) return "Select at least one country";
+    // Empty countries = Worldwide (allowed).
     if (activePlatforms.length === 0) return "Select at least one source";
     return null;
-  }, [activePlatforms.length, clientTypes.length, countries.length, niches.length]);
+  }, [activePlatforms.length, clientTypes.length, niches.length]);
 
   const runSearch = async (override?: Partial<SavedSearchState>) => {
     const useNiches = override?.niches ?? niches;
@@ -509,7 +664,6 @@ export function LeadSearchForm() {
     if (
       useNiches.length === 0 ||
       useClientTypes.length === 0 ||
-      useCountries.length === 0 ||
       activePlatforms.length === 0
     ) {
       return;
@@ -523,6 +677,14 @@ export function LeadSearchForm() {
       countries: useCountries,
       excludedCountries: useExcluded,
       city: useCity,
+      targetJobTitles,
+      targetCities,
+      keywords,
+      excludeKeywords,
+      companySize,
+      minScore,
+      searchDepth,
+      maxQueries,
       count: useCount,
     };
 
@@ -540,6 +702,7 @@ export function LeadSearchForm() {
     setIsSearching(true);
     setLastResult(null);
     setSearchError(null);
+    setLinkedInProgress(null);
 
     const initialRows: SourceProgressRow[] = [
       ...activePlatforms.map((p, idx) => ({
@@ -573,6 +736,7 @@ export function LeadSearchForm() {
           offer: businessProfileData?.profile.offer || profile.offer,
           niche: useNiches.join(", "),
           keywords: keywords.trim() || undefined,
+          excludeKeywords: excludeKeywords.trim() || undefined,
           companySize,
           minScore: minScore > 0 ? minScore : undefined,
           clientTypes: useClientTypes,
@@ -581,10 +745,31 @@ export function LeadSearchForm() {
           countries: useCountries,
           excludedCountries: useExcluded,
           city: useCity.trim(),
+          targetJobTitles,
+          targetCities,
+          searchDepth,
+          maxQueries,
+          requireSaaSMatch:
+            sourceMode === "saas_founders" ||
+            useNiches.some((niche) => /\bsaas\b/i.test(niche)),
           count: useCount,
           saveToCrm: true,
         },
-        controller.signal
+        controller.signal,
+        activePlatforms.includes("linkedin")
+          ? (progress) => {
+              setLinkedInProgress(progress);
+              if (progress.leads?.length) {
+                setPreviewLeads((current) => {
+                  const byId = new Map(current.map((lead) => [lead.id, lead]));
+                  for (const lead of progress.leads || []) {
+                    byId.set(lead.id, lead);
+                  }
+                  return [...byId.values()].slice(0, useCount);
+                });
+              }
+            }
+          : undefined
       );
 
       window.clearInterval(timer);
@@ -670,6 +855,9 @@ export function LeadSearchForm() {
 
   const handleCancel = () => {
     abortRef.current?.abort();
+    setLinkedInProgress((current) =>
+      current ? { ...current, status: "cancelled" } : current
+    );
   };
 
   const handleBroadenSearch = () => {
@@ -722,8 +910,12 @@ export function LeadSearchForm() {
       resetFilters();
       queryClient.invalidateQueries({ queryKey: ["leads"] });
       queryClient.invalidateQueries({ queryKey: ["overview"] });
+      const limitNote =
+        res.skippedLimitCount && res.skippedLimitCount > 0
+          ? `, ${res.skippedLimitCount} skipped (${res.leadLimit ?? 100}-lead demo limit)`
+          : "";
       notify(
-        `Added ${res.insertedCount} leads to Leads CRM (${res.updatedCount} updated)`
+        `Added ${res.insertedCount} leads to Leads CRM (${res.updatedCount} updated${limitNote})`
       );
     } catch (err) {
       notify(
@@ -826,7 +1018,11 @@ export function LeadSearchForm() {
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-2 text-sm font-medium text-foreground ">
                 <Loader2 className="h-4 w-4 animate-spin text-brand" aria-hidden="true" />
-                <span>Searching sources...</span>
+                <span>
+                  {activePlatforms.includes("linkedin")
+                    ? "Searching LinkedIn profiles..."
+                    : "Searching sources..."}
+                </span>
               </div>
               <Button
                 type="button"
@@ -844,6 +1040,57 @@ export function LeadSearchForm() {
             <p className="text-sm text-red-600 ">
               {searchError}
             </p>
+          )}
+
+          {linkedinProgress && (
+            <div className="space-y-2 rounded-lg border border-border bg-muted/30 p-3 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-medium text-foreground">
+                  LinkedIn search: {linkedinProgress.status}
+                </span>
+                <span className="text-muted-foreground">
+                  {linkedinProgress.queriesCompleted}/{linkedinProgress.totalQueries} queries ·{" "}
+                  {linkedinProgress.queryUsage} Tavily requests
+                </span>
+              </div>
+              <div
+                role="progressbar"
+                aria-label="LinkedIn query progress"
+                aria-valuemin={0}
+                aria-valuemax={linkedinProgress.totalQueries || 1}
+                aria-valuenow={linkedinProgress.queriesCompleted}
+                className="h-1.5 overflow-hidden rounded-full bg-border"
+              >
+                <div
+                  className="h-full rounded-full bg-brand transition-[width] duration-200"
+                  style={{
+                    width: `${
+                      linkedinProgress.totalQueries
+                        ? Math.min(
+                            100,
+                            (linkedinProgress.queriesCompleted /
+                              linkedinProgress.totalQueries) *
+                              100
+                          )
+                        : 0
+                    }%`,
+                  }}
+                />
+              </div>
+              <div className="flex flex-wrap gap-x-4 gap-y-1 text-muted-foreground">
+                <span>{linkedinProgress.leadsDiscovered} profiles discovered</span>
+                <span>{linkedinProgress.duplicateLeadsRemoved} duplicate profiles</span>
+                <span>{linkedinProgress.qualifiedLeads} qualified</span>
+              </div>
+              {linkedinProgress.currentQuery && (
+                <p className="truncate text-muted-foreground" title={linkedinProgress.currentQuery}>
+                  Current query: {linkedinProgress.currentQuery}
+                </p>
+              )}
+              {linkedinProgress.message && (
+                <p className="text-muted-foreground">{linkedinProgress.message}</p>
+              )}
+            </div>
           )}
 
           {progressRows.length > 0 && (
@@ -1013,6 +1260,38 @@ export function LeadSearchForm() {
           noValidate
           className="min-w-0 flex-1 max-w-[720px] space-y-4"
         >
+          <section className="rounded-xl border border-brand/25 bg-brand-soft/35 p-4 shadow-card">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-brand">
+                  Niche preset
+                </p>
+                <h2 className="mt-1 text-[14px] font-semibold tracking-[-0.01em] text-foreground">
+                  SaaS founders & developers
+                </h2>
+                <p className="mt-1 max-w-2xl text-[12px] leading-5 text-muted-foreground">
+                  Targets founders at SaaS and software companies. Results must
+                  show software evidence and meet the minimum lead score.
+                </p>
+              </div>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={applySaasVideoPreset}
+                disabled={isSearching}
+              >
+                Apply preset
+              </Button>
+            </div>
+            <div className="mt-3 flex flex-wrap gap-1.5 text-[10.5px] text-muted-foreground">
+              <span className="rounded-md border border-border bg-card px-1.5 py-0.5">1–50 people</span>
+              <span className="rounded-md border border-border bg-card px-1.5 py-0.5">Pre-seed / Seed / Series A</span>
+              <span className="rounded-md border border-border bg-card px-1.5 py-0.5">USA, UK, CA, AU, UAE</span>
+              <span className="rounded-md border border-border bg-card px-1.5 py-0.5">Min score 60</span>
+            </div>
+          </section>
+
           {/* Step 1: What do you do? */}
           <section
             id="step-niches"
@@ -1033,6 +1312,24 @@ export function LeadSearchForm() {
               disabled={isSearching}
               ariaLabel="Niches"
             />
+            <div className="space-y-1.5 border-t border-border pt-3">
+              <label className="block text-xs font-medium text-muted-foreground">
+                LinkedIn job titles
+              </label>
+              <TagInput
+                id="search-job-titles"
+                values={targetJobTitles}
+                onChange={setTargetJobTitles}
+                suggestions={JOB_TITLE_SUGGESTIONS}
+                maxTags={20}
+                placeholder="Add titles such as Founder or CEO"
+                disabled={isSearching}
+                ariaLabel="LinkedIn job titles"
+              />
+              <p className="text-[11px] text-muted-foreground">
+                Used by LinkedIn search. Leave empty to search common decision-maker titles.
+              </p>
+            </div>
           </section>
 
           {/* Step 2: Who do you want as clients? */}
@@ -1252,6 +1549,27 @@ export function LeadSearchForm() {
             {/* City */}
             <div className="space-y-1.5 border-t border-border pt-3 ">
               <label
+                htmlFor="search-target-cities"
+                className="block text-xs font-medium text-muted-foreground"
+              >
+                LinkedIn target cities
+              </label>
+              <TagInput
+                id="search-target-cities"
+                values={targetCities}
+                onChange={setTargetCities}
+                maxTags={20}
+                placeholder="Add cities such as Austin or London"
+                disabled={isSearching}
+                ariaLabel="LinkedIn target cities"
+              />
+              <p className="text-[11px] text-muted-foreground">
+                Search expands across each city and country. Leave blank to use selected countries.
+              </p>
+            </div>
+
+            <div className="space-y-1.5 border-t border-border pt-3 ">
+              <label
                 htmlFor="search-city"
                 className="block text-xs font-medium text-muted-foreground "
               >
@@ -1266,7 +1584,7 @@ export function LeadSearchForm() {
                 className="h-9 rounded-xl border-border text-sm focus-visible:ring-ring/40"
               />
               <p className="text-xs text-muted-foreground ">
-                Optional. Narrows results to one city.
+                Optional filter used by other sources.
               </p>
             </div>
           </section>
@@ -1356,19 +1674,61 @@ export function LeadSearchForm() {
               disabled={isSearching}
             />
 
-            <div className="grid grid-cols-1 gap-3 border-t border-border pt-3 sm:grid-cols-3 ">
+            {isDemoUser && (
+              <p
+                className={cn(
+                  "text-xs",
+                  demoRemaining === 0
+                    ? "font-medium text-amber-700 dark:text-amber-300"
+                    : "text-muted-foreground"
+                )}
+              >
+                {demoRemaining === 0
+                  ? `Demo limit reached (${currentLeadCount} / ${demoLeadLimit} leads). Delete existing leads in Leads CRM to search for more.`
+                  : `Demo workspace quota: ${currentLeadCount} / ${demoLeadLimit} leads used (${demoRemaining} remaining).`}
+              </p>
+            )}
+
+            <div className="grid grid-cols-1 gap-3 border-t border-border pt-3 sm:grid-cols-2">
               <div>
                 <label
                   htmlFor="search-keywords"
-                  className="block text-xs font-medium text-muted-foreground  mb-1"
+                  className="mb-1 block text-xs font-medium text-muted-foreground"
                 >
                   Keywords
                 </label>
-                <Input
+                <TagInput
                   id="search-keywords"
-                  value={keywords}
-                  onChange={(e) => setKeywords(e.target.value)}
-                  placeholder="e.g. B2B, Shopify, SaaS"
+                  values={keywords
+                    .split(/[,\n;]+/)
+                    .map((keyword) => keyword.trim())
+                    .filter(Boolean)}
+                  onChange={(values) => setKeywords(values.join(", "))}
+                  suggestions={[
+                    "Product demo",
+                    "Animation",
+                    "Explainer video",
+                    "Motion design",
+                    "Product launch",
+                  ]}
+                  maxTags={20}
+                  placeholder="Add keywords such as animation or product demo"
+                  disabled={isSearching}
+                  ariaLabel="Search keywords"
+                />
+              </div>
+              <div>
+                <label
+                  htmlFor="search-exclude-keywords"
+                  className="mb-1 block text-xs font-medium text-muted-foreground"
+                >
+                  Exclude keywords
+                </label>
+                <Input
+                  id="search-exclude-keywords"
+                  value={excludeKeywords}
+                  onChange={(e) => setExcludeKeywords(e.target.value)}
+                  placeholder="e.g. agency, freelancer, enterprise"
                   disabled={isSearching}
                   className="h-8 text-xs"
                 />
@@ -1376,7 +1736,7 @@ export function LeadSearchForm() {
               <div>
                 <label
                   htmlFor="search-size"
-                  className="block text-xs font-medium text-muted-foreground  mb-1"
+                  className="mb-1 block text-xs font-medium text-muted-foreground"
                 >
                   Company size
                 </label>
@@ -1387,21 +1747,62 @@ export function LeadSearchForm() {
                     setCompanySize(e.target.value as CompanySizeTier | "all")
                   }
                   disabled={isSearching}
-                  className="h-8 w-full rounded-xl border border-border bg-card px-2 text-xs  "
+                  className="h-8 w-full rounded-xl border border-border bg-card px-2 text-xs"
                 >
                   <option value="all">Any size</option>
-                  <option value="solo">Solo (&lt;5K)</option>
-                  <option value="small">Small (5K–50K)</option>
-                  <option value="medium">Medium (50K–250K)</option>
-                  <option value="large">Large (250K+)</option>
+                  <option value="solo">1–10 people (solo)</option>
+                  <option value="small">1–50 people (small)</option>
+                  <option value="medium">50–250 people (medium)</option>
+                  <option value="large">250+ people (large)</option>
+                </select>
+              </div>
+              <div>
+                <label
+                  htmlFor="search-depth"
+                  className="mb-1 block text-xs font-medium text-muted-foreground"
+                >
+                  LinkedIn search depth
+                </label>
+                <select
+                  id="search-depth"
+                  value={searchDepth}
+                  onChange={(e) =>
+                    setSearchDepth(e.target.value as "basic" | "advanced")
+                  }
+                  disabled={isSearching}
+                  className="h-8 w-full rounded-xl border border-border bg-card px-2 text-xs"
+                >
+                  <option value="basic">Basic</option>
+                  <option value="advanced">Advanced</option>
+                </select>
+              </div>
+              <div>
+                <label
+                  htmlFor="search-budget"
+                  className="mb-1 block text-xs font-medium text-muted-foreground"
+                >
+                  Tavily query budget
+                </label>
+                <select
+                  id="search-budget"
+                  value={maxQueries}
+                  onChange={(e) => setMaxQueries(Number(e.target.value))}
+                  disabled={isSearching}
+                  className="h-8 w-full rounded-xl border border-border bg-card px-2 text-xs"
+                >
+                  {[5, 10, 12, 20, 30].map((budget) => (
+                    <option key={budget} value={budget}>
+                      {budget} queries
+                    </option>
+                  ))}
                 </select>
               </div>
               <div>
                 <label
                   htmlFor="search-min-score"
-                  className="block text-xs font-medium text-muted-foreground  mb-1"
+                  className="mb-1 block text-xs font-medium text-muted-foreground"
                 >
-                  Min score (0–100)
+                  Minimum score (0–100)
                 </label>
                 <Input
                   id="search-min-score"
@@ -1416,6 +1817,9 @@ export function LeadSearchForm() {
                   disabled={isSearching}
                   className="h-8 text-xs"
                 />
+                <p className="mt-1 text-[10.5px] text-muted-foreground">
+                  Use 60+ to keep only strong matches.
+                </p>
               </div>
             </div>
           </section>

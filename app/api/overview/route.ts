@@ -204,6 +204,8 @@ export async function GET(req: NextRequest) {
       contacted: 0,
       replied: 0,
       meeting_booked: 0,
+      sample_sent: 0,
+      call_booked: 0,
       won: 0,
       lost: 0,
     };

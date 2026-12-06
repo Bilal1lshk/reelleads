@@ -56,6 +56,29 @@ export async function seedDemoWorkspaceData(workspaceId: string): Promise<{
   const dayMs = 24 * 60 * 60 * 1000;
   const isoAgo = (days: number) => new Date(now - days * dayMs).toISOString();
 
+  const saasDemoSamples: Array<any> = [
+
+    { id: `${workspaceId}-demo-saas-01`, name: "Maya Patel", type: "local_brand", country: "United States", city: "Austin", niche: "SaaS, B2B software", score: 96, whyThisLead: "SaaS founder, launched 2 weeks ago, no demo video, verified email", email: "maya@planstack.io", website: "https://planstack.io", sourcePlatform: "linkedin", sourceUrl: "https://linkedin.com/in/mayapatel-planstack", sourceSnippet: "Founder @ Planstack (B2B project management SaaS). Just launched beta on Product Hunt. Building in public.", hiringSignal: "launched beta", status: "new", createdAt: "2026-04-01T09:10:00.000Z", notes: "DEMO DATA - sample lead" },
+    { id: `${workspaceId}-demo-saas-02`, name: "Tom Reid", type: "local_brand", country: "United Kingdom", city: "London", niche: "SaaS, AI writing tool", score: 93, whyThisLead: "decision-maker title, recent launch/funding, runs paid ads, no demo video, verified email", email: "tom@draftlane.com", website: "https://draftlane.com", sourcePlatform: "exa", sourceUrl: "https://draftlane.com", sourceSnippet: "Draftlane helps B2B teams write product pages faster. Seed stage. Running Google Ads. No explainer video on homepage.", hiringSignal: "running paid ads", status: "new", createdAt: "2026-04-01T09:20:00.000Z", notes: "DEMO DATA - sample lead" },
+    { id: `${workspaceId}-demo-saas-03`, name: "Lina Haddad", type: "local_brand", country: "United Arab Emirates", city: "Dubai", niche: "SaaS, dev tools", score: 91, whyThisLead: "developer founder, Product Hunt launch, demo video opportunity, verified email", email: "lina@shipmeter.dev", website: "https://shipmeter.dev", sourcePlatform: "reddit", sourceUrl: "https://reddit.com/r/SaaS/comments/demo-saas-03", sourceSnippet: "I built Shipmeter to track developer releases. Launched on Product Hunt last week, looking for growth help.", hiringSignal: "Product Hunt launch", status: "contacted", createdAt: "2026-04-02T08:10:00.000Z", notes: "DEMO DATA - sample lead" },
+    { id: `${workspaceId}-demo-saas-04`, name: "Noah Brooks", type: "local_brand", country: "Canada", city: "Toronto", niche: "SaaS, analytics", score: 88, whyThisLead: "head of growth, runs paid ads, weak demo, verified email", email: "noah@growthboard.app", website: "https://growthboard.app", sourcePlatform: "linkedin", sourceUrl: "https://linkedin.com/in/noahbrooks-growth", sourceSnippet: "Head of Growth at Growthboard. Running Meta ads, product demo is outdated.", hiringSignal: "running Meta ads", status: "replied", createdAt: "2026-04-02T10:00:00.000Z", notes: "DEMO DATA - sample lead" },
+    { id: `${workspaceId}-demo-saas-05`, name: "Sofia Marin", type: "local_brand", country: "Australia", city: "Sydney", niche: "SaaS, HR software", score: 86, whyThisLead: "SaaS founder, seed stage, hiring for marketing, verified email", email: "sofia@teamnest.com.au", website: "https://teamnest.com.au", sourcePlatform: "exa", sourceUrl: "https://teamnest.com.au/careers", sourceSnippet: "Teamnest is hiring a marketing lead. Seed-stage HR SaaS for small teams.", hiringSignal: "hiring marketing", status: "new", createdAt: "2026-04-02T12:00:00.000Z", notes: "DEMO DATA - sample lead" },
+    { id: `${workspaceId}-demo-saas-06`, name: "Ethan Cole", type: "local_brand", country: "United States", city: "San Francisco", niche: "SaaS, developer tools", score: 84, whyThisLead: "CTO/founder, building in public, no explainer video, verified email", email: "ethan@debugdock.dev", website: "https://debugdock.dev", sourcePlatform: "tavily", sourceUrl: "https://debugdock.dev", sourceSnippet: "DebugDock is an API debugging tool for developers. Founder building in public. No explainer on site.", status: "new", createdAt: "2026-04-03T09:00:00.000Z", notes: "DEMO DATA - sample lead" },
+    { id: `${workspaceId}-demo-saas-07`, name: "Priya Nandakumar", type: "local_brand", country: "United Kingdom", city: "Manchester", niche: "SaaS, product marketing", score: 82, whyThisLead: "founder, pre-seed, launched beta, verified email", email: "priya@launchcue.io", website: "https://launchcue.io", sourcePlatform: "linkedin", sourceUrl: "https://linkedin.com/in/priya-launchcue", sourceSnippet: "Building LaunchCue - a launch checklist SaaS for founders. Pre-seed, beta users onboarding.", hiringSignal: "beta launch", status: "sample_sent", createdAt: "2026-04-03T11:00:00.000Z", notes: "DEMO DATA - sample lead" },
+    { id: `${workspaceId}-demo-saas-08`, name: "James Holloway", type: "local_brand", country: "United States", city: "New York", niche: "SaaS, fintech", score: 79, whyThisLead: "CEO, Series A, runs paid ads, has website, verified email", email: "james@ledgerwise.io", website: "https://ledgerwise.io", sourcePlatform: "exa", sourceUrl: "https://ledgerwise.io", sourceSnippet: "Ledgerwise is a B2B finance SaaS. Series A. Running LinkedIn ads. Demo page exists but old.", hiringSignal: "paid ads", status: "call_booked", createdAt: "2026-04-03T13:00:00.000Z", notes: "DEMO DATA - sample lead" },
+    { id: `${workspaceId}-demo-saas-09`, name: "Aisha Rahman", type: "local_brand", country: "Canada", city: "Vancouver", niche: "SaaS, AI support tool", score: 77, whyThisLead: "startup founder, launch planned, no demo video, verified email", email: "aisha@replymind.ai", website: "https://replymind.ai", sourcePlatform: "reddit", sourceUrl: "https://reddit.com/r/startups/comments/demo-saas-09", sourceSnippet: "Launching ReplyMind soon - AI support for SaaS teams. Need help explaining product clearly.", status: "new", createdAt: "2026-04-03T15:00:00.000Z", notes: "DEMO DATA - sample lead" },
+    { id: `${workspaceId}-demo-saas-10`, name: "Daniel Kim", type: "local_brand", country: "United States", city: "Seattle", niche: "SaaS, dev tools", score: 74, whyThisLead: "indie hacker, building in public, no demo video, verified email", email: "dan@pullwatch.dev", website: "https://pullwatch.dev", sourcePlatform: "youtube", sourceUrl: "https://youtube.com/@pullwatch", sourceSnippet: "Building Pullwatch in public. Solo dev tool for PR reviews.", status: "contacted", createdAt: "2026-04-04T09:00:00.000Z", notes: "DEMO DATA - sample lead" },
+    { id: `${workspaceId}-demo-saas-11`, name: "Olivia Grant", type: "local_brand", country: "Australia", city: "Melbourne", niche: "SaaS, ecommerce software", score: 72, whyThisLead: "head of marketing, runs paid ads, verified email", email: "olivia@cartlift.io", website: "https://cartlift.io", sourcePlatform: "linkedin", sourceUrl: "https://linkedin.com/in/oliviagrant-cartlift", sourceSnippet: "Head of Marketing at Cartlift. Paid acquisition focus. SaaS for ecommerce brands.", hiringSignal: "paid acquisition", status: "new", createdAt: "2026-04-04T10:00:00.000Z", notes: "DEMO DATA - sample lead" },
+    { id: `${workspaceId}-demo-saas-12`, name: "Mateo Silva", type: "local_brand", country: "United States", city: "Miami", niche: "SaaS, CRM", score: 69, whyThisLead: "founder, seed stage, has website, verified email", email: "mateo@pipelineroom.com", website: "https://pipelineroom.com", sourcePlatform: "exa", sourceUrl: "https://pipelineroom.com", sourceSnippet: "Pipelineroom is a lightweight CRM for agencies. Seed-stage startup.", status: "new", createdAt: "2026-04-04T12:00:00.000Z", notes: "DEMO DATA - sample lead" },
+    { id: `${workspaceId}-demo-saas-13`, name: "Hannah Wright", type: "local_brand", country: "United Kingdom", city: "Bristol", niche: "SaaS, onboarding software", score: 66, whyThisLead: "product marketing lead, B2B SaaS, verified email", email: "hannah@flowonboard.com", website: "https://flowonboard.com", sourcePlatform: "linkedin", sourceUrl: "https://linkedin.com/in/hannahwright-flow", sourceSnippet: "Product Marketing Lead at FlowOnboard. B2B onboarding software.", status: "replied", createdAt: "2026-04-04T14:00:00.000Z", notes: "DEMO DATA - sample lead" },
+    { id: `${workspaceId}-demo-saas-14`, name: "Omar Youssef", type: "local_brand", country: "United Arab Emirates", city: "Abu Dhabi", niche: "SaaS, scheduling", score: 63, whyThisLead: "founder, niche match, verified email, no demo video", email: "omar@bookslot.app", website: "https://bookslot.app", sourcePlatform: "tavily", sourceUrl: "https://bookslot.app", sourceSnippet: "Bookslot helps service businesses schedule appointments. Early-stage SaaS founder.", status: "new", createdAt: "2026-04-05T09:00:00.000Z", notes: "DEMO DATA - sample lead" },
+    { id: `${workspaceId}-demo-saas-15`, name: "Ben Carter", type: "local_brand", country: "United States", city: "Denver", niche: "SaaS, AI writing tool", score: 58, whyThisLead: "founder, some SaaS signals, email unverified", email: "ben@copyforge.ai", website: "https://copyforge.ai", sourcePlatform: "exa", sourceUrl: "https://copyforge.ai", sourceSnippet: "Copyforge is an AI writing assistant for founders.", status: "new", createdAt: "2026-04-05T10:00:00.000Z", notes: "DEMO DATA - sample lead" },
+    { id: `${workspaceId}-demo-saas-16`, name: "Chloe Martin", type: "local_brand", country: "Canada", city: "Montreal", niche: "SaaS, customer feedback", score: 55, whyThisLead: "SaaS founder, website present, weaker buying signal", email: "chloe@feedbacklane.com", website: "https://feedbacklane.com", sourcePlatform: "linkedin", sourceUrl: "https://linkedin.com/in/chloemartin-feedback", sourceSnippet: "Founder at Feedbacklane, collecting product feedback for SaaS teams.", status: "not_fit", createdAt: "2026-04-05T12:00:00.000Z", notes: "DEMO DATA - sample lead" },
+    { id: `${workspaceId}-demo-saas-17`, name: "Leo Fischer", type: "local_brand", country: "United Kingdom", city: "Remote", niche: "SaaS, dev tools", score: 48, whyThisLead: "role match only, generic inbox, weak signals", email: "info@stackpulse.dev", website: "https://stackpulse.dev", sourcePlatform: "tavily", sourceUrl: "https://stackpulse.dev", sourceSnippet: "Stackpulse developer monitoring platform.", status: "new", createdAt: "2026-04-05T13:00:00.000Z", notes: "DEMO DATA - sample lead" },
+    { id: `${workspaceId}-demo-saas-18`, name: "Rachel Ng", type: "local_brand", country: "Australia", city: "Brisbane", niche: "SaaS, design tool", score: 42, whyThisLead: "small SaaS signal, no launch signal, no demo gap evidence", email: "hello@mockupflow.com", website: "https://mockupflow.com", sourcePlatform: "exa", sourceUrl: "https://mockupflow.com", sourceSnippet: "Mockupflow helps teams share design mockups.", status: "lost", createdAt: "2026-04-06T09:00:00.000Z", notes: "DEMO DATA - sample lead" },
+    { id: `${workspaceId}-demo-saas-19`, name: "Victor Adams", type: "local_brand", country: "United States", city: "Chicago", niche: "SaaS, enterprise software", score: 35, whyThisLead: "very large company, generic inbox, weak fit for 1-50 person preset", email: "contact@enterpriseflow.com", website: "https://enterpriseflow.com", sourcePlatform: "linkedin", sourceUrl: "https://linkedin.com/company/enterpriseflow", sourceSnippet: "Enterprise workflow platform. 500+ employees.", status: "not_fit", createdAt: "2026-04-06T10:00:00.000Z", notes: "DEMO DATA - sample lead" },
+    { id: `${workspaceId}-demo-saas-20`, name: "Nora Salem", type: "local_brand", country: "United Arab Emirates", city: "Dubai", niche: "SaaS, AI analytics", score: 90, whyThisLead: "SaaS founder, recent launch, hiring for marketing/video, verified email, no demo video", email: "nora@insightpilot.ai", website: "https://insightpilot.ai", sourcePlatform: "linkedin", sourceUrl: "https://linkedin.com/in/norasalem-insightpilot", sourceSnippet: "Founder at InsightPilot. Launched last month, hiring a video editor for product demos and ads.", hiringSignal: "hiring video editor", status: "new", createdAt: "2026-04-06T12:00:00.000Z", notes: "DEMO DATA - sample lead" }
+  ];
   const rawSamples: Array<
     Partial<Lead> & {
       id: string;
@@ -313,8 +336,19 @@ export async function seedDemoWorkspaceData(workspaceId: string): Promise<{
     },
   ];
 
-  const leads: Lead[] = rawSamples.map((item) => {
-    const createdAt = isoAgo(item.daysAgo);
+  const leads: Lead[] = [...rawSamples, ...saasDemoSamples].map((item) => {
+    const createdAt =
+      typeof item.daysAgo === "number"
+        ? isoAgo(item.daysAgo)
+        : typeof item.createdAt === "string" && !Number.isNaN(Date.parse(item.createdAt))
+          ? item.createdAt
+          : new Date(now).toISOString();
+    const lastContactedAt =
+      item.status !== "new"
+        ? typeof item.daysAgo === "number"
+          ? isoAgo(Math.max(0, item.daysAgo - 1))
+          : createdAt
+        : undefined;
     const emailVerification: Lead["emailVerification"] = {
       syntaxValid: true,
       mxValid: true,
@@ -377,8 +411,8 @@ export async function seedDemoWorkspaceData(workspaceId: string): Promise<{
       budgetSignal: item.budgetSignal,
       createdAt,
       freshAt: createdAt,
-      lastContactedAt:
-        item.status !== "new" ? isoAgo(Math.max(0, item.daysAgo - 1)) : undefined,
+      lastContactedAt,
+      notes: item.notes,
       activity: [
         {
           id: `act-${item.id}-1`,
@@ -640,6 +674,8 @@ export async function ensureDefaultAccountAndData(): Promise<UserAccount | null>
       email: DEFAULT_OWNER_EMAIL,
       name: "Workspace Owner",
       company: "NicheLeads",
+      role: "owner",
+      isDemo: false,
       passwordHash: await hashPassword(DEFAULT_OWNER_PASSWORD),
       createdAt: nowIso,
       updatedAt: nowIso,

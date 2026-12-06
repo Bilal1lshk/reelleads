@@ -3,6 +3,7 @@ import { z } from "zod";
 import { requireAuth } from "@/lib/auth";
 import { saveLeadsToCrm } from "@/lib/connectors/orchestrator";
 import { isMongoConfigured } from "@/lib/mongodb";
+import { buildDemoLimitErrorMessage } from "@/lib/workspace-limits";
 import type { Lead } from "@/types/lead";
 
 const saveLeadsSchema = z.object({
@@ -35,6 +36,20 @@ export async function POST(req: NextRequest) {
       parsed.data.leads as unknown as Lead[],
       auth.user.userId
     );
+
+    if (
+      result.limitReached &&
+      result.insertedCount === 0 &&
+      result.updatedCount === 0
+    ) {
+      return NextResponse.json(
+        {
+          error: buildDemoLimitErrorMessage(result.leadLimit ?? undefined),
+          ...result,
+        },
+        { status: 403 }
+      );
+    }
 
     return NextResponse.json(result);
   } catch (err) {

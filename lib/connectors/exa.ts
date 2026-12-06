@@ -41,85 +41,44 @@ const CLIENT_TYPE_PHRASES: Record<LeadType, string> = {
 function buildExaQueries(params: SearchLeadsParams): ExaQuerySpec[] {
   const niches = splitNiches(params.niche);
   const { allowed } = resolveCountryFilters(params);
-  const countries = allowed.length > 0 ? allowed : [""];
+  const hasLocationFilter = allowed.length > 0 || Boolean(params.city?.trim());
+  const locations = allowed.length > 0 ? allowed : (params.city?.trim() ? [params.city.trim()] : [""]);
   const types = params.clientTypes.length > 0 ? params.clientTypes : (["creator", "local_brand", "coach", "youtuber", "agency"] as LeadType[]);
-
+  const kw = params.keywords?.trim() || "";
   const queries: ExaQuerySpec[] = [];
 
-  for (let i = 0; i < niches.length && queries.length < MAX_QUERIES_PER_RUN; i++) {
-    const niche = niches[i];
-    const country = countries[i % countries.length];
-    const location = params.city?.trim() || (country ? getHubCity(country) || country : "");
-    const clientType = types[i % types.length];
-    const clientPhrase = CLIENT_TYPE_PHRASES[clientType];
-    const kw = params.keywords?.trim() || "";
+  // Focus on keywords + niches + countries completely.
+  for (const niche of niches) {
+    for (const loc of locations) {
+      if (queries.length >= MAX_QUERIES_PER_RUN) break;
+      const location = params.city?.trim() || (loc ? getHubCity(loc) || loc : "");
+      const clientPhrase = CLIENT_TYPE_PHRASES[types[queries.length % types.length]] || "company founder";
+      const targetCountry = loc || undefined;
 
-    // 1. Direct hiring / outsourcing intent for video & reels editing
-    queries.push({
-      query: [
+      queries.push({
+        query: [niche, kw, clientPhrase, location, "official website contact email"].filter(Boolean).join(" "),
+        targetCountry,
         niche,
-        kw,
-        clientPhrase,
-        location,
-        "looking for video editor or reels editor",
-      ]
-        .filter(Boolean)
-        .join(" "),
-      targetCountry: country || undefined,
-      niche,
-    });
+      });
 
-    if (queries.length >= MAX_QUERIES_PER_RUN || params.count < 25) continue;
-
-    // 2. Brands, creators & coaches publishing short-form video with public contact info
-    queries.push({
-      query: [
-        niche,
-        kw,
-        clientPhrase,
-        location,
-        "Instagram Reels YouTube Shorts TikTok contact email",
-      ]
-        .filter(Boolean)
-        .join(" "),
-      targetCountry: country || undefined,
-      niche,
-    });
+      if (queries.length < MAX_QUERIES_PER_RUN) {
+        queries.push({
+          query: [niche, kw, location, "founder CEO company website"].filter(Boolean).join(" "),
+          targetCountry,
+          niche,
+        });
+      }
+    }
+    if (queries.length >= MAX_QUERIES_PER_RUN) break;
   }
 
-  // 3. Dedicated agency / coach outsourcing query when targeting 50 leads
-  if (queries.length < MAX_QUERIES_PER_RUN && params.count >= 50) {
-    const primaryNiche = niches[0] || "short-form video";
-    const country = countries[0] || "";
-    const location = params.city?.trim() || (country ? getHubCity(country) || country : "");
-
-    if (types.includes("agency")) {
-      queries.push({
-        query: [
-          primaryNiche,
-          "marketing agency",
-          location,
-          "hiring freelance video editor reels partner",
-        ]
-          .filter(Boolean)
-          .join(" "),
-        targetCountry: country || undefined,
-        niche: primaryNiche,
-      });
-    } else if (types.includes("coach") || types.includes("youtuber")) {
-      queries.push({
-        query: [
-          primaryNiche,
-          "coach YouTuber",
-          location,
-          "need video editor for reels shorts",
-        ]
-          .filter(Boolean)
-          .join(" "),
-        targetCountry: country || undefined,
-        niche: primaryNiche,
-      });
-    }
+  if (!hasLocationFilter && queries.length < MAX_QUERIES_PER_RUN) {
+    const niche = niches[0] || "SaaS";
+    queries.push({
+      query: [niche, kw, "startup founder company website contact"].filter(Boolean).join(" "),
+      targetCountry: undefined,
+      niche,
+    });
   }
 
   return queries.slice(0, MAX_QUERIES_PER_RUN);

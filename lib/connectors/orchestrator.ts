@@ -1,8 +1,7 @@
+import { randomUUID } from "node:crypto";
 import { fetchApifySocialLeads } from "@/lib/connectors/apify";
 import { fetchExaLeads } from "@/lib/connectors/exa";
 import { fetchFacebookLeads } from "@/lib/connectors/facebook";
-import { fetchLinkedInLeadsViaGoogleCse } from "@/lib/connectors/google-cse";
-import { fetchRedditLeads } from "@/lib/connectors/reddit";
 import {
   buildMatchReasons,
   computeLeadScore,
@@ -19,7 +18,11 @@ import {
   type SourceResult,
 } from "@/lib/connectors/source-utils";
 import { fetchYouTubeLeads } from "@/lib/connectors/youtube";
-import { fetchTavilyLeads } from "@/lib/connectors/tavily";
+import {
+  fetchLinkedInLeadsViaTavily,
+  fetchTavilyLeads,
+  fetchXLeadsViaTavily,
+} from "@/lib/connectors/tavily";
 import { isAllowedCountry, resolveCountryFilters } from "@/lib/countries";
 import {
   deduplicateLeads,
@@ -27,6 +30,7 @@ import {
   normalizeCompanyName,
   normalizeDomain,
 } from "@/lib/quality/dedupe";
+import { hasSaaSProductEvidence } from "@/lib/connectors/linkedin-search-utils";
 import {
   FREE_EMAIL_DOMAINS,
   verifyEmailAddress,
@@ -38,6 +42,10 @@ import {
   getSearchRunsCollection,
   isMongoConfigured,
 } from "@/lib/mongodb";
+import {
+  filterLeadsWithinWorkspaceQuota,
+  invalidateOverviewCache,
+} from "@/lib/workspace-limits";
 import type {
   Lead,
   LeadPlatform,
@@ -47,14 +55,16 @@ import type {
 } from "@/types/lead";
 
 export function getDefaultPlatforms(): LeadPlatform[] {
+  // Tavily-first (heavier web discovery) + AI agents + social/profile sources.
   const defaults: LeadPlatform[] = ["youtube", "instagram"];
   if (process.env.EXA_API_KEY?.trim()) {
     defaults.unshift("exa");
   }
   if (process.env.TAVILY_API_KEY?.trim()) {
-    defaults.push("tavily");
+    // Heavy Tavily: Browser Search + LinkedIn/X via Tavily when key is present.
+    defaults.unshift("tavily", "linkedin", "x");
   }
-  return defaults;
+  return Array.from(new Set(defaults));
 }
 
 function buildConnectorTask(
@@ -63,23 +73,27 @@ function buildConnectorTask(
 ): ((ctx: SourceContext) => Promise<SourceResult>) | null {
   switch (platform) {
     case "reddit":
-      return (ctx) => fetchRedditLeads(params, ctx);
+      // Disabled by product choice: skip Reddit completely.
+      return null;
     case "youtube":
       return (ctx) => fetchYouTubeLeads(params, ctx);
     case "google_cse":
     case "google_places":
       return null;
     case "linkedin":
-      return (ctx) => fetchLinkedInLeadsViaGoogleCse(params, ctx);
+      // Use Tavily for LinkedIn discovery (skip Google CSE).
+      return (ctx) => fetchLinkedInLeadsViaTavily(params, ctx);
     case "exa":
       return (ctx) => fetchExaLeads(params, ctx);
     case "tavily":
       return (ctx) => fetchTavilyLeads(params, ctx);
     case "facebook":
       return () => fetchFacebookLeads(params);
+    case "x":
+      // Use Tavily for X/Twitter discovery.
+      return (ctx) => fetchXLeadsViaTavily(params, ctx);
     case "instagram":
     case "tiktok":
-    case "x":
       return (ctx) => fetchApifySocialLeads(params, platform, ctx);
     default:
       return null;
@@ -152,11 +166,20 @@ export async function runMultiPlatformSearch(params: SearchLeadsParams): Promise
 
   const settled = await Promise.all(
     taskEntries.map(async (entry) => {
-      const timeoutMs = entry.platform === "instagram" ? 45_000 : SOURCE_TIMEOUT_MS;
+      const timeoutMs =
+        entry.platform === "instagram"
+          ? 45_000
+          : entry.platform === "youtube"
+            ? 35_000
+            : SOURCE_TIMEOUT_MS;
       const res = await runSourceWithTimeout(
         entry.label,
         entry.fn,
-        timeoutMs
+        timeoutMs,
+        {
+          signal: params.requestSignal,
+          onLinkedInProgress: params.onLinkedInProgress,
+        }
       );
       return { ...entry, res };
     })
@@ -177,7 +200,12 @@ export async function runMultiPlatformSearch(params: SearchLeadsParams): Promise
   };
 
   const keywordTerms = (params.keywords || "")
-    .split(/[,\s]+/)
+    .split(/[,\n;]+/)
+    .map((s) => s.trim().toLowerCase())
+    .filter((s) => s.length >= 2);
+
+  const excludeTerms = (params.excludeKeywords || "")
+    .split(/[,\n;]+/)
     .map((s) => s.trim().toLowerCase())
     .filter((s) => s.length >= 2);
 
@@ -198,10 +226,14 @@ export async function runMultiPlatformSearch(params: SearchLeadsParams): Promise
       };
 
       // Drop leads missing key fields (name, email, website)
+      const linkedInProfile =
+        platform === "linkedin" &&
+        /^https?:\/\/(?:www\.)?linkedin\.com\/in\//i.test(
+          lead.sourceUrl || ""
+        );
       if (
         !lead.name?.trim() ||
-        !lead.email?.trim() ||
-        !lead.website?.trim()
+        (!linkedInProfile && (!lead.email?.trim() || !lead.website?.trim()))
       ) {
         continue;
       }
@@ -216,12 +248,21 @@ export async function runMultiPlatformSearch(params: SearchLeadsParams): Promise
         continue;
       }
 
-      // Filter by city when explicitly provided
-      if (params.city?.trim()) {
+      // Unknown LinkedIn locations stay eligible, but are never filled from the query.
+      if (params.city?.trim() && (!linkedInProfile || lead.city)) {
         const cityNeedle = params.city.trim().toLowerCase();
-        const locText = `${lead.city || ""} ${lead.sourceSnippet || ""} ${lead.rawText || ""} ${lead.name || ""}`.toLowerCase();
-        if (!locText.includes(cityNeedle)) {
+        if (!lead.city?.toLowerCase().includes(cityNeedle)) {
           continue;
+        }
+        if (
+          platform === "linkedin" &&
+          (params.targetCities?.length || 0) > 0
+        ) {
+          if (!params.targetCities!.some((targetCity) =>
+            lead.city!.toLowerCase().includes(targetCity.toLowerCase())
+          )) {
+            continue;
+          }
         }
       }
 
@@ -243,6 +284,28 @@ export async function runMultiPlatformSearch(params: SearchLeadsParams): Promise
         if (!keywordTerms.some((kw) => haystack.includes(kw))) {
           continue;
         }
+      }
+
+      // Exclude leads matching unwanted terms (e.g. agencies, freelancers)
+      if (excludeTerms.length > 0) {
+        const haystack = `${lead.name} ${lead.niche || ""} ${lead.sourceSnippet || ""} ${lead.rawText || ""} ${lead.whyThisLead || ""} ${lead.website || ""}`.toLowerCase();
+        if (excludeTerms.some((term) => haystack.includes(term))) {
+          continue;
+        }
+      }
+
+      if (
+        params.requireSaaSMatch &&
+        !hasSaaSProductEvidence([
+          lead.name,
+          lead.sourceSnippet,
+          lead.rawText,
+          lead.linkedinHeadline,
+          lead.linkedinCompany,
+          lead.linkedinDescription,
+        ])
+      ) {
+        continue;
       }
 
       lead.countryVerified = countryCheck.verified;
@@ -267,17 +330,38 @@ export async function runMultiPlatformSearch(params: SearchLeadsParams): Promise
   // Verify emails (syntax, MX record, role address, disposable domain)
   const verifiedLeads: Lead[] = [];
   await mapLimit(rawQualified, 8, async (lead) => {
-    const verification = await verifyEmailAddress(lead.email);
-    // Drop invalid syntax or disposable domains
-    if (!verification.syntaxValid || verification.isDisposable || verification.mxValid === false) {
+    if (lead.email?.trim()) {
+      const verification = await verifyEmailAddress(lead.email);
+      if (
+        !verification.syntaxValid ||
+        verification.isDisposable ||
+        verification.mxValid === false
+      ) {
+        return;
+      }
+      lead.emailVerification = verification;
+    } else if (
+      !(
+        lead.sourcePlatform === "linkedin" &&
+        /^https?:\/\/(?:www\.)?linkedin\.com\/in\//i.test(
+          lead.sourceUrl || ""
+        )
+      )
+    ) {
       return;
     }
-    lead.emailVerification = verification;
-    lead.score = computeLeadScore(lead, scoreCtx);
+    lead.score = lead.qualificationCategory
+      ? lead.score
+      : computeLeadScore(lead, scoreCtx);
     const reasons = buildMatchReasons(lead, scoreCtx);
     lead.matchReasons = reasons;
     if (reasons.length > 0) {
-      lead.whyThisLead = reasons.join(", ");
+      lead.whyThisLead = [
+        reasons.join(", "),
+        lead.qualificationExplanation,
+      ]
+        .filter(Boolean)
+        .join(". ");
     }
 
     if (params.minScore && lead.score < params.minScore) {
@@ -376,7 +460,12 @@ export async function runMultiPlatformSearch(params: SearchLeadsParams): Promise
   // Preserve filter match reasons in whyThisLead when Groq runs
   for (const lead of uniqueLeads) {
     if (lead.matchReasons && lead.matchReasons.length > 0) {
-      lead.whyThisLead = lead.matchReasons.join(", ");
+      lead.whyThisLead = [
+        lead.matchReasons.join(", "),
+        lead.qualificationExplanation,
+      ]
+        .filter(Boolean)
+        .join(". ");
     }
   }
 
@@ -387,9 +476,14 @@ export async function runMultiPlatformSearch(params: SearchLeadsParams): Promise
     const saved = await saveLeadsToCrm(uniqueLeads, workspaceId);
     insertedCount = saved.insertedCount;
     updatedCount = saved.updatedCount;
+    if (saved.skippedLimitCount > 0 && saved.leadLimit !== null) {
+      warnings.push(
+        `Demo workspace limit (${saved.leadLimit} leads max) reached: ${saved.skippedLimitCount} lead(s) were not saved.`
+      );
+    }
   }
 
-  let searchRunId = `run-${Date.now()}`;
+  let searchRunId = params.searchRunId || `run-${Date.now()}`;
   if (isMongoConfigured()) {
     const runsCol = await getSearchRunsCollection();
     const runDoc: SearchRun = {
@@ -407,6 +501,10 @@ export async function runMultiPlatformSearch(params: SearchLeadsParams): Promise
       duplicatesSkipped,
       warnings,
       sourceStats,
+      targetJobTitles: params.targetJobTitles,
+      targetCities: params.targetCities,
+      searchDepth: params.searchDepth,
+      queriesUsed: params.queriesUsed,
       createdAt: new Date().toISOString(),
     };
     await runsCol.insertOne({ ...runDoc, workspaceId } as SearchRun).catch(() => {});
@@ -430,15 +528,40 @@ export async function runMultiPlatformSearch(params: SearchLeadsParams): Promise
 export async function saveLeadsToCrm(
   leads: Lead[],
   workspaceId = "default"
-): Promise<{ insertedCount: number; updatedCount: number }> {
+): Promise<{
+  insertedCount: number;
+  updatedCount: number;
+  skippedLimitCount: number;
+  limitReached: boolean;
+  leadLimit: number | null;
+}> {
   if (!isMongoConfigured() || leads.length === 0) {
-    return { insertedCount: 0, updatedCount: 0 };
+    return {
+      insertedCount: 0,
+      updatedCount: 0,
+      skippedLimitCount: 0,
+      limitReached: false,
+      leadLimit: null,
+    };
+  }
+
+  const { allowedLeads, skippedLimitCount, quota } =
+    await filterLeadsWithinWorkspaceQuota(workspaceId, leads);
+
+  if (allowedLeads.length === 0) {
+    return {
+      insertedCount: 0,
+      updatedCount: 0,
+      skippedLimitCount,
+      limitReached: quota.isDemo && skippedLimitCount > 0,
+      leadLimit: quota.leadLimit,
+    };
   }
 
   const col = await getLeadsCollection();
   const nowIso = new Date().toISOString();
 
-  const ops = leads.map((lead) => {
+  const ops = allowedLeads.map((lead) => {
     const dedupeKey = lead.dedupeKey || buildDedupeKey(lead);
     const targetWorkspaceId = lead.workspaceId || workspaceId;
     return {
@@ -469,13 +592,21 @@ export async function saveLeadsToCrm(
             sourceUrl: lead.sourceUrl,
             sourceSnippet: lead.sourceSnippet,
             rawText: lead.rawText || lead.sourceSnippet,
+            linkedinHeadline: lead.linkedinHeadline,
+            linkedinCompany: lead.linkedinCompany,
+            linkedinDescription: lead.linkedinDescription,
+            linkedinDiscoveryQuery: lead.linkedinDiscoveryQuery,
+            qualificationExplanation: lead.qualificationExplanation,
+            qualificationCategory: lead.qualificationCategory,
+            serviceOpportunity: lead.serviceOpportunity,
+            outreachAngle: lead.outreachAngle,
             hiringSignal: lead.hiringSignal,
             budgetSignal: lead.budgetSignal,
             niche: lead.niche,
             lastSeenAt: nowIso,
           },
           $setOnInsert: {
-            id: lead.id,
+            id: randomUUID(),
             dedupeKey,
             workspaceId: targetWorkspaceId,
             createdAt: lead.createdAt || nowIso,
@@ -498,8 +629,14 @@ export async function saveLeadsToCrm(
   });
 
   const bulkRes = await col.bulkWrite(ops, { ordered: false });
+  if (bulkRes.upsertedCount > 0 || bulkRes.matchedCount > 0) {
+    invalidateOverviewCache(workspaceId);
+  }
   return {
     insertedCount: bulkRes.upsertedCount,
     updatedCount: bulkRes.matchedCount,
+    skippedLimitCount,
+    limitReached: quota.isDemo && skippedLimitCount > 0,
+    leadLimit: quota.leadLimit,
   };
 }

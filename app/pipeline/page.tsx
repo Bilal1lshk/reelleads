@@ -37,6 +37,8 @@ const STAGE_DOT: Record<LeadStatus, string> = {
   contacted: "bg-sky-500",
   replied: "bg-amber-500",
   meeting_booked: "bg-violet-500",
+  sample_sent: "bg-cyan-600",
+  call_booked: "bg-indigo-500",
   won: "bg-emerald-600",
   lost: "bg-rose-400",
   not_fit: "bg-stone-300",

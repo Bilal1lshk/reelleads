@@ -57,6 +57,8 @@ const SAMPLE_PIPELINE_COUNTS: Record<LeadStatus, number> = {
   contacted: 9,
   replied: 5,
   meeting_booked: 3,
+  sample_sent: 2,
+  call_booked: 2,
   won: 4,
   lost: 2,
   not_fit: 1,

@@ -1,12 +1,17 @@
 "use client";
 
 import * as React from "react";
+import { useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Copy, Eye, EyeOff, LogOut, RefreshCw, Trash2 } from "lucide-react";
 import {
+  createDemoAccount,
+  deleteDemoAccount,
   getWorkspaceBusinessProfile,
   getHealthStatus,
   getSmtpStatus,
   getWorkspacePreferences,
+  listDemoAccounts,
   saveWorkspaceBusinessProfile,
   saveSmtpSettings,
   saveWorkspacePreferences,
@@ -28,9 +33,42 @@ import { useToast } from "@/components/providers";
 import { PageHeader } from "@/components/ui/page-header";
 
 export default function SettingsPage() {
+  const router = useRouter();
   const queryClient = useQueryClient();
   const { notify } = useToast();
   const { workspaceId } = useLeadsStore();
+
+  const { data: currentUserData, isLoading: currentUserLoading } = useQuery<{
+    user: {
+      id: string;
+      email: string;
+      name: string;
+      isOwner?: boolean;
+      isDemo?: boolean;
+    } | null;
+  }>({
+    queryKey: ["auth-me"],
+    queryFn: async () => {
+      const res = await fetch("/api/auth/me", { cache: "no-store" });
+      if (!res.ok) return { user: null };
+      return res.json();
+    },
+    staleTime: 60_000,
+    retry: false,
+  });
+
+  React.useEffect(() => {
+    if (!currentUserLoading && !currentUserData?.user) {
+      router.replace("/login");
+    }
+  }, [currentUserData, currentUserLoading, router]);
+
+  const handleLogout = async () => {
+    await fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
+    queryClient.clear();
+    router.push("/login");
+    router.refresh();
+  };
 
   const { data: health } = useQuery({
     queryKey: ["health"],
@@ -112,6 +150,79 @@ export default function SettingsPage() {
       );
     },
   });
+
+  const { data: demoUsers = [], isLoading: demoUsersLoading } = useQuery({
+    queryKey: ["demo-users"],
+    queryFn: listDemoAccounts,
+    enabled: Boolean(currentUserData?.user?.isOwner),
+  });
+
+  const [demoUserName, setDemoUserName] = React.useState("");
+  const [demoUserEmail, setDemoUserEmail] = React.useState("");
+  const [demoUserPassword, setDemoUserPassword] = React.useState("");
+  const [showDemoPassword, setShowDemoPassword] = React.useState(false);
+  const [createdDemoAccount, setCreatedDemoAccount] =
+    React.useState<Awaited<ReturnType<typeof createDemoAccount>> | null>(null);
+  const demoUserMutation = useMutation({
+    mutationFn: () =>
+      createDemoAccount({
+        name: demoUserName.trim() || undefined,
+        email: demoUserEmail.trim(),
+        password: demoUserPassword,
+      }),
+    onSuccess: (account) => {
+      setCreatedDemoAccount(account);
+      setDemoUserName("");
+      setDemoUserEmail("");
+      setDemoUserPassword("");
+      queryClient.invalidateQueries({ queryKey: ["demo-users"] });
+      notify("Demo access created with a fresh workspace (100 leads max)");
+    },
+    onError: (err) => {
+      notify(
+        err instanceof Error ? err.message : "Failed to create demo access",
+        "error"
+      );
+    },
+  });
+
+  const generateDemoPassword = () => {
+    const bytes = new Uint8Array(12);
+    crypto.getRandomValues(bytes);
+    const generated = Array.from(bytes, (b) =>
+      "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$".charAt(
+        b % 60
+      )
+    ).join("");
+    setDemoUserPassword(generated);
+    setShowDemoPassword(true);
+  };
+
+  const deleteDemoUserMutation = useMutation({
+    mutationFn: deleteDemoAccount,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["demo-users"] });
+      notify("Demo account deleted");
+    },
+    onError: (err) => {
+      notify(
+        err instanceof Error ? err.message : "Failed to delete demo account",
+        "error"
+      );
+    },
+  });
+
+  const copyDemoCredentials = async () => {
+    if (!createdDemoAccount) return;
+    try {
+      await navigator.clipboard.writeText(
+        `Email: ${createdDemoAccount.user.email}\nPassword: ${createdDemoAccount.password}`
+      );
+      notify("Demo credentials copied");
+    } catch {
+      notify("Could not copy credentials. Select and copy them manually.", "error");
+    }
+  };
 
   const [browserNotify, setBrowserNotify] = React.useState(false);
 
@@ -263,12 +374,250 @@ export default function SettingsPage() {
     },
   });
 
+  if (!currentUserLoading && !currentUserData?.user) {
+    return null;
+  }
+
   return (
     <div className="mx-auto max-w-3xl space-y-5">
       <PageHeader
         title="Settings"
         description="Your workspace identity, outreach defaults, and connected services."
       />
+
+      <section className="rounded-xl border border-border bg-card p-4 shadow-card">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+          <div className="min-w-0">
+            <h2 className="text-[13.5px] font-semibold tracking-[-0.01em]">Account</h2>
+            <p className="mt-1 text-[12px] leading-5 text-muted-foreground">
+              You are signed in to this workspace.
+            </p>
+            {currentUserLoading ? (
+              <p className="mt-3 text-[12px] text-muted-foreground">Loading account...</p>
+            ) : currentUserData?.user ? (
+              <div className="mt-3 space-y-1">
+                <p className="text-[13px] font-medium text-foreground">
+                  {currentUserData.user.name || "Workspace user"}
+                </p>
+                <p className="text-[12px] text-muted-foreground break-all">
+                  {currentUserData.user.email}
+                </p>
+                <p className="text-[11px] text-muted-foreground">
+                  {currentUserData.user.isOwner
+                    ? "Owner account"
+                    : currentUserData.user.isDemo
+                      ? "Demo account"
+                      : "Workspace member"}
+                </p>
+              </div>
+            ) : (
+              <p className="mt-3 text-[12px] text-muted-foreground">
+                No active session. Redirecting to login...
+              </p>
+            )}
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={handleLogout}
+            className="shrink-0"
+          >
+            <LogOut className="h-3.5 w-3.5" />
+            Log out
+          </Button>
+        </div>
+      </section>
+
+      {currentUserData?.user?.isOwner && (
+        <section className="rounded-xl border border-border bg-card p-4 shadow-card space-y-4">
+          <div>
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-[13.5px] font-semibold tracking-[-0.01em]">
+                Create demo user account
+              </h2>
+              <span className="rounded-md border border-border bg-muted/60 px-2 py-0.5 text-[10.5px] font-medium text-muted-foreground">
+                Admin only
+              </span>
+            </div>
+            <p className="mt-1 text-[12px] leading-5 text-muted-foreground">
+              Create an isolated demo user account with email and password
+              (100 leads max). Demo users can search, manage, and run all
+              actions on up to 100 leads.
+            </p>
+          </div>
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              setCreatedDemoAccount(null);
+              demoUserMutation.mutate();
+            }}
+            className="grid grid-cols-1 gap-3 sm:grid-cols-2"
+          >
+            <div>
+              <label className="mb-1 block text-[11.5px] font-medium text-muted-foreground">
+                Demo email
+              </label>
+              <Input
+                type="email"
+                value={demoUserEmail}
+                onChange={(event) => setDemoUserEmail(event.target.value)}
+                placeholder="demo@company.com"
+                maxLength={200}
+                autoComplete="off"
+                required
+              />
+            </div>
+            <div>
+              <div className="mb-1 flex items-center justify-between">
+                <label className="block text-[11.5px] font-medium text-muted-foreground">
+                  Demo password
+                </label>
+                <button
+                  type="button"
+                  onClick={generateDemoPassword}
+                  className="inline-flex items-center gap-1 text-[11px] font-medium text-brand hover:underline cursor-pointer"
+                >
+                  <RefreshCw className="h-3 w-3" />
+                  Generate
+                </button>
+              </div>
+              <div className="relative">
+                <Input
+                  type={showDemoPassword ? "text" : "password"}
+                  value={demoUserPassword}
+                  onChange={(event) => setDemoUserPassword(event.target.value)}
+                  placeholder="Min 8 characters"
+                  minLength={8}
+                  maxLength={128}
+                  autoComplete="new-password"
+                  className="pr-9"
+                  required
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowDemoPassword((prev) => !prev)}
+                  aria-label={showDemoPassword ? "Hide password" : "Show password"}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
+                >
+                  {showDemoPassword ? (
+                    <EyeOff className="h-3.5 w-3.5" />
+                  ) : (
+                    <Eye className="h-3.5 w-3.5" />
+                  )}
+                </button>
+              </div>
+            </div>
+            <div className="sm:col-span-2">
+              <label className="mb-1 block text-[11.5px] font-medium text-muted-foreground">
+                User name (optional)
+              </label>
+              <Input
+                value={demoUserName}
+                onChange={(event) => setDemoUserName(event.target.value)}
+                placeholder="Defaults to email name if left blank"
+                maxLength={80}
+                autoComplete="off"
+              />
+            </div>
+            <div className="sm:col-span-2 flex justify-end">
+              <Button type="submit" size="sm" disabled={demoUserMutation.isPending}>
+                {demoUserMutation.isPending
+                  ? "Creating demo user..."
+                  : "Create demo user"}
+              </Button>
+            </div>
+          </form>
+          {createdDemoAccount && (
+            <div
+              role="status"
+              className="space-y-2 rounded-lg border border-border bg-muted/40 p-3"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-xs font-medium text-foreground">
+                  Demo user created. Copy and share these credentials directly.
+                </p>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={copyDemoCredentials}
+                >
+                  <Copy className="h-3.5 w-3.5" />
+                  Copy credentials
+                </Button>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Email:{" "}
+                <span className="font-medium text-foreground">
+                  {createdDemoAccount.user.email}
+                </span>
+              </p>
+              <p className="break-all text-xs text-muted-foreground">
+                Password:{" "}
+                <span className="font-mono font-medium text-foreground">
+                  {createdDemoAccount.password}
+                </span>
+              </p>
+              <p className="text-[11px] text-muted-foreground">
+                Fresh sample data: {createdDemoAccount.sampleData.leadsInserted}{" "}
+                leads (limit {createdDemoAccount.user.leadLimit ?? 100} total)
+                and {createdDemoAccount.sampleData.campaignsInserted} campaign.
+              </p>
+            </div>
+          )}
+
+          <div className="border-t border-border pt-3 space-y-2">
+            <div className="flex items-center justify-between">
+              <h3 className="text-xs font-medium text-foreground">
+                Active demo accounts ({demoUsers.length})
+              </h3>
+            </div>
+            {demoUsersLoading ? (
+              <p className="text-xs text-muted-foreground">
+                Loading demo accounts...
+              </p>
+            ) : demoUsers.length === 0 ? (
+              <p className="text-xs text-muted-foreground">
+                No demo accounts created yet.
+              </p>
+            ) : (
+              <ul className="divide-y divide-border rounded-lg border border-border">
+                {demoUsers.map((demo) => (
+                  <li
+                    key={demo.id}
+                    className="flex items-center justify-between gap-3 px-3 py-2 text-xs"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate font-medium text-foreground">
+                        {demo.name}{" "}
+                        <span className="font-normal text-muted-foreground">
+                          ({demo.email})
+                        </span>
+                      </p>
+                      <p className="text-[11px] text-muted-foreground">
+                        {demo.leadCount} / {demo.leadLimit} leads used · Created{" "}
+                        {demo.createdAt.slice(0, 10)}
+                      </p>
+                    </div>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      disabled={deleteDemoUserMutation.isPending}
+                      onClick={() => deleteDemoUserMutation.mutate(demo.id)}
+                      aria-label={`Delete demo account ${demo.email}`}
+                      className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </section>
+      )}
 
       <section className="rounded-xl border border-border bg-card p-4 shadow-card flex items-center justify-between">
         <div>

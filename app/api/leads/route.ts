@@ -11,6 +11,11 @@ import { normalizeCompanyName, normalizeDomain } from "@/lib/quality/dedupe";
 import { verifyEmailAddress } from "@/lib/quality/email-verify";
 import { getCountryVariants, stripPersonalNames } from "@/lib/utils";
 import { createLeadSchema } from "@/lib/validation";
+import {
+  buildDemoLimitErrorMessage,
+  filterLeadsWithinWorkspaceQuota,
+  invalidateOverviewCache,
+} from "@/lib/workspace-limits";
 
 const SORTABLE_FIELDS = new Set([
   "name",
@@ -19,6 +24,8 @@ const SORTABLE_FIELDS = new Set([
   "country",
   "city",
   "score",
+  "qualificationCategory",
+  "niche",
   "status",
   "email",
   "whatsapp",
@@ -44,6 +51,8 @@ export async function GET(req: NextRequest) {
   const keywords = searchParams.get("keywords")?.trim() || "";
   const companySize = searchParams.get("companySize")?.trim() || "all";
   const emailStatus = searchParams.get("emailStatus")?.trim() || "all";
+  const qualificationCategory =
+    searchParams.get("qualificationCategory")?.trim() || "all";
   const type = searchParams.get("type") || "all";
   const platform = searchParams.get("platform") || "all";
   const country = searchParams.get("country")?.trim() || "all";
@@ -90,6 +99,9 @@ export async function GET(req: NextRequest) {
 
     if (type !== "all") andClauses.push({ type });
     if (platform !== "all") andClauses.push({ sourcePlatform: platform });
+    if (["hot", "warm", "cold"].includes(qualificationCategory)) {
+      andClauses.push({ qualificationCategory });
+    }
 
     if (niche) {
       const re = { $regex: niche, $options: "i" };
@@ -357,12 +369,31 @@ export async function POST(req: NextRequest) {
     lead.dedupeKey = buildDedupeKey(lead);
 
     if (isMongoConfigured()) {
+      const { allowedLeads, quota } = await filterLeadsWithinWorkspaceQuota(
+        workspaceId,
+        [lead]
+      );
+      if (allowedLeads.length === 0) {
+        return NextResponse.json(
+          {
+            error: buildDemoLimitErrorMessage(quota.leadLimit ?? undefined),
+            limitReached: true,
+            leadLimit: quota.leadLimit,
+            currentCount: quota.currentCount,
+          },
+          { status: 403 }
+        );
+      }
+
       const col = await getLeadsCollection();
-      await col.updateOne(
+      const upsertRes = await col.updateOne(
         { workspaceId, dedupeKey: lead.dedupeKey },
         { $setOnInsert: lead },
         { upsert: true }
       );
+      if (upsertRes.upsertedCount > 0) {
+        invalidateOverviewCache(workspaceId);
+      }
     }
 
     return NextResponse.json({ lead }, { status: 201 });

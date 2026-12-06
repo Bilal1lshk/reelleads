@@ -2,6 +2,11 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth";
 import { parseCsvToLeads } from "@/lib/connectors/importer";
 import { getLeadsCollection, isMongoConfigured } from "@/lib/mongodb";
+import {
+  buildDemoLimitErrorMessage,
+  filterLeadsWithinWorkspaceQuota,
+  invalidateOverviewCache,
+} from "@/lib/workspace-limits";
 import type { LeadPlatform } from "@/types/lead";
 
 export async function POST(req: NextRequest) {
@@ -34,12 +39,35 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    let leadsToImport = leads;
+    let skippedLimitCount = 0;
+    let leadLimit: number | null = null;
     let insertedCount = leads.length;
     let updatedCount = 0;
 
     if (isMongoConfigured()) {
+      const quotaResult = await filterLeadsWithinWorkspaceQuota(
+        workspaceId,
+        leads
+      );
+      leadsToImport = quotaResult.allowedLeads;
+      skippedLimitCount = quotaResult.skippedLimitCount;
+      leadLimit = quotaResult.quota.leadLimit;
+
+      if (leadsToImport.length === 0) {
+        return NextResponse.json(
+          {
+            error: buildDemoLimitErrorMessage(leadLimit ?? undefined),
+            limitReached: true,
+            leadLimit,
+            currentCount: quotaResult.quota.currentCount,
+          },
+          { status: 403 }
+        );
+      }
+
       const col = await getLeadsCollection();
-      const ops = leads.map((lead) => ({
+      const ops = leadsToImport.map((lead) => ({
         updateOne: {
           filter: { workspaceId, dedupeKey: lead.dedupeKey },
           update: { $setOnInsert: lead },
@@ -49,13 +77,19 @@ export async function POST(req: NextRequest) {
       const res = await col.bulkWrite(ops, { ordered: false });
       insertedCount = res.upsertedCount;
       updatedCount = res.matchedCount;
+      if (insertedCount > 0) {
+        invalidateOverviewCache(workspaceId);
+      }
     }
 
     return NextResponse.json({
-      leads,
+      leads: leadsToImport,
       totalParsed: leads.length,
       insertedCount,
       updatedCount,
+      skippedLimitCount,
+      limitReached: skippedLimitCount > 0,
+      leadLimit,
       storage: isMongoConfigured() ? "mongodb" : "memory_fallback",
     });
   } catch (err) {

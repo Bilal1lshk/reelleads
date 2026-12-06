@@ -9,6 +9,10 @@ const STATUS_TINT: Record<LeadStatus, string> = {
     "border-amber-200/70 bg-amber-50 text-amber-700 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-300",
   meeting_booked:
     "border-violet-200/70 bg-violet-50 text-violet-700 dark:border-violet-900/50 dark:bg-violet-950/30 dark:text-violet-300",
+  sample_sent:
+    "border-cyan-200/70 bg-cyan-50 text-cyan-700 dark:border-cyan-900/50 dark:bg-cyan-950/30 dark:text-cyan-300",
+  call_booked:
+    "border-indigo-200/70 bg-indigo-50 text-indigo-700 dark:border-indigo-900/50 dark:bg-indigo-950/30 dark:text-indigo-300",
   won: "border-emerald-200/70 bg-emerald-50 text-emerald-700 dark:border-emerald-900/50 dark:bg-emerald-950/30 dark:text-emerald-300",
   lost: "border-border bg-muted/40 text-muted-foreground/70",
   not_fit: "border-border bg-muted/40 text-muted-foreground/70",

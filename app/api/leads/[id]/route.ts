@@ -4,6 +4,7 @@ import { computeLeadScore } from "@/lib/connectors/scoring";
 import { buildDedupeKey, getLeadsCollection, isMongoConfigured } from "@/lib/mongodb";
 import { stripPersonalNames } from "@/lib/utils";
 import { patchLeadSchema } from "@/lib/validation";
+import { invalidateOverviewCache } from "@/lib/workspace-limits";
 import type { Lead, LeadActivityEntry, LeadNoteEntry } from "@/types/lead";
 
 export async function GET(
@@ -202,6 +203,7 @@ export async function PATCH(
         { returnDocument: "after", projection: { _id: 0 } }
       );
       await col.deleteOne({ id, workspaceId });
+      invalidateOverviewCache(workspaceId);
       return NextResponse.json({ lead: mergedRes, mergedFromId: id });
     }
 
@@ -238,6 +240,7 @@ export async function PATCH(
     if (!result) {
       return NextResponse.json({ error: "Lead not found" }, { status: 404 });
     }
+    invalidateOverviewCache(workspaceId);
     return NextResponse.json({ lead: result });
   } catch (err) {
     return NextResponse.json(
@@ -263,6 +266,7 @@ export async function DELETE(
   try {
     const col = await getLeadsCollection();
     await col.deleteOne({ id, workspaceId });
+    invalidateOverviewCache(workspaceId);
     return NextResponse.json({ deleted: true });
   } catch (err) {
     return NextResponse.json(
